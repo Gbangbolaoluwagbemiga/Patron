@@ -66,6 +66,14 @@ function detectWallet(timeoutMs = 4000): Promise<WalletApi | null> {
   });
 }
 
+/** The three steps, shown as a rail so the wallet popups are not a surprise. */
+const STEPS: { key: Phase; label: string }[] = [
+  { key: "connecting", label: "Connect" },
+  { key: "proving", label: "Prove" },
+  { key: "submitting", label: "Check" },
+];
+const ORDER: Phase[] = ["idle", "connecting", "proving", "submitting", "done"];
+
 export default function Verify() {
   const [params] = useSearchParams();
   const workerId = params.get("worker") ?? window.localStorage.getItem("patron.worker.id") ?? "";
@@ -152,124 +160,219 @@ export default function Verify() {
     }
   }
 
+  const busy = phase === "connecting" || phase === "proving" || phase === "submitting";
+
   if (!workerId) {
     return (
-      <Shell>
-        <h1>Verify your identity</h1>
-        <p className="muted">
-          This link needs to know who you are. Open it from <a href="/work">/work</a> after joining, or use the
-          link the Telegram bot sends you with <code>/verify</code>.
+      <div className="page vfy">
+        <div className="page-header">
+          <h1>Verify your identity</h1>
+        </div>
+        <p className="page-sub">
+          This link needs to know who you are. Open it from <a href="/work">Get Hired</a> after joining, or use the
+          link the Telegram bot sends with <code>/verify</code>.
         </p>
-      </Shell>
+      </div>
     );
   }
 
-  if (status?.verified) {
+  if (status?.verified || phase === "done") {
+    const facts = status?.verified ? (status.proved ?? []) : proved;
     return (
-      <Shell>
-        <h1>You're verified</h1>
-        <p className="muted">
-          Since {status.verifiedAt ? new Date(status.verifiedAt).toLocaleDateString() : "recently"}.
+      <div className="page vfy">
+        <div className="page-header">
+          <h1>Answerable</h1>
+        </div>
+        <p className="page-sub">
+          Verified{" "}
+          {status?.verifiedAt
+            ? new Date(status.verifiedAt).toLocaleDateString(undefined, { day: "numeric", month: "long" })
+            : "just now"}
+          . A real person stands behind this account.
         </p>
-        <ul className="proved">{(status.proved ?? []).map((p) => <li key={p}>{p}</li>)}</ul>
-        <p className="muted small">
-          Patron stores those sentences. Not your date of birth, not your country, not your name — none of it was
-          revealed to us.
+
+        <div className="vfy-seal panel">
+          <div className="vfy-seal-mark" aria-hidden="true">
+            ✓
+          </div>
+          <ul className="vfy-facts">
+            {facts.map((p) => (
+              <li key={p}>{p}</li>
+            ))}
+          </ul>
+        </div>
+
+        <p className="vfy-note">
+          Patron stores those sentences and nothing else. Not your date of birth, not your country, not your name
+          — none of it was ever revealed to us.
         </p>
-      </Shell>
+      </div>
     );
   }
 
   return (
-    <Shell>
-      <h1>Prove a real person is behind your account</h1>
-
-      <p>
+    <div className="page vfy">
+      <div className="page-header">
+        <h1>Prove a real person is behind your account</h1>
+      </div>
+      <p className="page-sub">
         Patron pays strangers it has never met. This doesn't tell us who you are — it establishes that{" "}
         <em>someone</em> is answerable if a payout turns out to be fraud.
       </p>
 
-      <div className="box">
-        <strong>What you prove</strong>
-        <ul>
-          <li>You control the Concordium account you're connecting.</li>
-          <li>You're 18 or older.</li>
-          <li>You're not resident in a restricted jurisdiction.</li>
-        </ul>
-        <strong>What Patron receives</strong>
-        <ul>
-          <li>Yes or no to each of the above, and nothing else.</li>
-          <li>
-            Your date of birth and country are <em>never revealed</em>. The proof is zero-knowledge: your wallet
-            answers the question without disclosing the answer behind it.
-          </li>
-        </ul>
+      <div className="vfy-grid">
+        <div className="panel vfy-col">
+          <h2>What you prove</h2>
+          <ul className="vfy-list vfy-list-prove">
+            <li>You control the Concordium account you connect.</li>
+            <li>You're 18 or older.</li>
+            <li>You're not resident in a restricted jurisdiction.</li>
+          </ul>
+        </div>
+        <div className="panel vfy-col">
+          <h2>What Patron receives</h2>
+          <ul className="vfy-list vfy-list-keep">
+            <li>Yes or no to each of those. Nothing else.</li>
+            <li>
+              Your date of birth and country are <strong>never revealed</strong> — your wallet answers the question
+              without disclosing the answer behind it.
+            </li>
+          </ul>
+        </div>
       </div>
 
-      <p className="muted">
-        {status?.required
-          ? "This deployment requires verification before hiring."
-          : "This is optional. Unverified work is still paid — verification only settles ties when two applicants score the same."}
-      </p>
-
-      {wallet === undefined && <p className="muted">Looking for your wallet…</p>}
+      <div className="keycard vfy-key">
+        {status?.required ? (
+          <>
+            <strong>This deployment requires verification</strong> before anyone can be hired.
+          </>
+        ) : (
+          <>
+            <strong>This is optional.</strong> Unverified work is still paid in full. Verification only settles
+            ties — when two applicants score the same, the one who is answerable wins.
+          </>
+        )}
+      </div>
 
       {wallet === null && (
-        <div className="box warn">
-          <strong>No Concordium wallet found.</strong>
+        <div className="panel vfy-warn">
+          <h2>No Concordium wallet found</h2>
           <p>
-            Install the <strong>Concordium Wallet for Web</strong> browser extension, set it to{" "}
-            <strong>Testnet</strong>, create an identity with <em>Test IDP (Personal)</em>, then reload this page.
+            Install the <strong>Concordium Wallet for Web</strong> extension, switch it to <strong>Testnet</strong>,
+            create an identity with <em>Test IDP (Personal)</em>, then reload this page.
           </p>
         </div>
       )}
 
-      {wallet && (
-        <button className="primary" onClick={run} disabled={phase !== "idle" && phase !== "error"}>
-          {phase === "idle" || phase === "error"
-            ? "Verify with Concordium"
+      <div className="vfy-action">
+        <button className="vfy-btn" onClick={run} disabled={!wallet || busy}>
+          {wallet === undefined
+            ? "Looking for your wallet…"
             : phase === "connecting"
               ? "Waiting for your wallet…"
               : phase === "proving"
                 ? "Approve the proof in your wallet…"
-                : "Checking the proof…"}
+                : phase === "submitting"
+                  ? "Checking the proof…"
+                  : "Verify with Concordium"}
         </button>
-      )}
 
-      {error && <p className="error">{error}</p>}
+        <ol className="vfy-steps" aria-hidden={!busy}>
+          {STEPS.map((s) => {
+            const at = ORDER.indexOf(phase);
+            const mine = ORDER.indexOf(s.key);
+            const state = at > mine ? "done" : at === mine ? "now" : "todo";
+            return (
+              <li key={s.key} data-state={state}>
+                <span className="vfy-dot" />
+                {s.label}
+              </li>
+            );
+          })}
+        </ol>
+      </div>
 
-      {phase === "done" && (
-        <div className="box ok">
-          <strong>Verified.</strong>
-          <ul className="proved">{proved.map((p) => <li key={p}>{p}</li>)}</ul>
-        </div>
-      )}
-    </Shell>
-  );
-}
+      {error && <p className="vfy-error">{error}</p>}
 
-function Shell({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="verify-page">
-      {children}
       <style>{`
-        .verify-page { max-width: 620px; margin: 0 auto; padding: 8px 0 48px; }
-        .verify-page h1 { font-size: 22px; margin: 0 0 12px; }
-        .verify-page p { line-height: 1.6; }
-        .verify-page .muted { opacity: .72; }
-        .verify-page .small { font-size: 13.5px; }
-        .verify-page .box { border: 1px solid currentColor; border-color: color-mix(in srgb, currentColor 18%, transparent);
-          border-radius: 12px; padding: 14px 18px; margin: 18px 0; }
-        .verify-page .box strong { display: block; margin: 8px 0 4px; }
-        .verify-page .box ul { margin: 0 0 8px; padding-left: 20px; }
-        .verify-page .box li { margin: 3px 0; line-height: 1.55; }
-        .verify-page .box.ok { border-color: color-mix(in srgb, green 45%, currentColor); }
-        .verify-page .box.warn { border-color: color-mix(in srgb, orange 55%, currentColor); }
-        .verify-page button.primary { font: inherit; font-weight: 600; padding: 11px 20px; border-radius: 9px;
-          border: 0; cursor: pointer; margin-top: 6px; }
-        .verify-page button.primary:disabled { opacity: .55; cursor: progress; }
-        .verify-page .error { color: #c0392b; margin-top: 14px; }
-        .verify-page ul.proved { padding-left: 20px; }
+        .vfy .page-sub { max-width: 60ch; }
+        .vfy-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin: 28px 0 0; }
+        @media (max-width: 760px) { .vfy-grid { grid-template-columns: 1fr; } }
+        .vfy-col { margin-bottom: 0; }
+        .vfy-col h2 {
+          font-family: var(--serif); font-size: 17px; font-weight: 600; margin: 0 0 12px;
+          letter-spacing: -0.01em;
+        }
+        .vfy-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 11px; }
+        .vfy-list li {
+          position: relative; padding-left: 26px; color: var(--muted); line-height: 1.6; font-size: 14.5px;
+        }
+        .vfy-list li::before {
+          position: absolute; left: 0; top: 0; font-size: 13px; line-height: 1.7;
+        }
+        .vfy-list-prove li::before { content: "◆"; color: var(--gold); }
+        .vfy-list-keep li::before { content: "◇"; color: var(--faint); }
+        .vfy-list strong { color: var(--text); }
+
+        .vfy-key { margin-top: 22px; font-size: 15px; }
+        .vfy-key strong { color: var(--gold); font-weight: 600; }
+
+        .vfy-warn { border-color: color-mix(in srgb, var(--red) 40%, var(--border)); margin-top: 22px; }
+        .vfy-warn h2 { font-family: var(--serif); font-size: 17px; margin: 0 0 8px; color: var(--red); }
+        .vfy-warn p { color: var(--muted); margin: 0; font-size: 14.5px; }
+
+        .vfy-action { display: flex; align-items: center; gap: 22px; flex-wrap: wrap; margin-top: 30px; }
+        .vfy-btn {
+          font: inherit; font-weight: 650; font-size: 15px; padding: 14px 30px; border-radius: 999px;
+          cursor: pointer; color: #140f05; border: 1px solid var(--gold);
+          background: linear-gradient(180deg, var(--gold) 0%, var(--gold-deep) 100%);
+          box-shadow: 0 10px 30px var(--gold-glow); transition: transform .12s ease, box-shadow .2s ease;
+        }
+        .vfy-btn:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 14px 38px var(--gold-glow); }
+        .vfy-btn:disabled { opacity: .62; cursor: progress; box-shadow: none; transform: none; }
+
+        .vfy-steps {
+          list-style: none; display: flex; gap: 18px; margin: 0; padding: 0;
+          font-size: 13px; color: var(--faint); transition: opacity .25s ease;
+        }
+        .vfy-steps[aria-hidden="true"] { opacity: 0; pointer-events: none; }
+        .vfy-steps li { display: flex; align-items: center; gap: 7px; }
+        .vfy-dot {
+          width: 7px; height: 7px; border-radius: 50%; background: var(--faint); display: inline-block;
+        }
+        .vfy-steps li[data-state="now"] { color: var(--gold); }
+        .vfy-steps li[data-state="now"] .vfy-dot {
+          background: var(--gold); box-shadow: 0 0 0 0 var(--gold-glow); animation: vfy-pulse 1.4s infinite;
+        }
+        .vfy-steps li[data-state="done"] { color: var(--green); }
+        .vfy-steps li[data-state="done"] .vfy-dot { background: var(--green); }
+        @keyframes vfy-pulse {
+          70% { box-shadow: 0 0 0 7px rgba(242, 193, 92, 0); }
+          100% { box-shadow: 0 0 0 0 rgba(242, 193, 92, 0); }
+        }
+
+        .vfy-error { color: var(--red); margin-top: 18px; max-width: 62ch; }
+
+        .vfy-seal {
+          display: flex; gap: 22px; align-items: flex-start; margin-top: 26px;
+          border-color: color-mix(in srgb, var(--green) 26%, var(--border));
+          background:
+            radial-gradient(620px 220px at 0% 0%, rgba(95, 211, 154, 0.09), transparent 70%),
+            var(--surface);
+        }
+        .vfy-seal-mark {
+          flex: none; width: 46px; height: 46px; border-radius: 50%;
+          display: grid; place-items: center; font-size: 22px; color: var(--green);
+          border: 1px solid color-mix(in srgb, var(--green) 45%, transparent);
+          background: color-mix(in srgb, var(--green) 11%, transparent);
+        }
+        .vfy-facts { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+        .vfy-facts li {
+          color: var(--text); font-size: 14.5px; line-height: 1.6; position: relative; padding-left: 20px;
+          overflow-wrap: anywhere;
+        }
+        .vfy-facts li::before { content: "✓"; position: absolute; left: 0; color: var(--green); font-size: 12px; }
+        .vfy-note { color: var(--faint); font-size: 13.5px; margin-top: 20px; max-width: 62ch; }
       `}</style>
     </div>
   );
