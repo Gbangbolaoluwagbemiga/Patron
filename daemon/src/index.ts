@@ -22,6 +22,7 @@ import * as yieldController from "./web3/yield.js";
 import { graphQuery, isGraphConfigured } from "./graph/client.js";
 import { GET_JOB_APPLICATIONS, GET_JOB_BY_ID, type GQLEscrow } from "./graph/queries.js";
 import * as concordium from "./concordium/index.js";
+import { handleMcp, mcpDescription } from "./mcp/server.js";
 import * as store from "./store.js";
 import * as workers from "./workers/service.js";
 import * as telegram from "./workers/telegram.js";
@@ -1249,6 +1250,49 @@ const server = http.createServer(async (req, res) => {
    *
    * Each call consumes one challenge, so the flow fetches a fresh one per step.
    */
+  /**
+   * ── MCP ───────────────────────────────────────────────────────────────────
+   *
+   * Patron spoken as JSON-RPC, so another agent can reach it without a human
+   * driving a browser. GET lists the tools in prose, the way Concordium's own
+   * registry MCP does — a bare endpoint that 404s to a curious developer is a
+   * dead end.
+   */
+  if (url.pathname === "/mcp") {
+    if (req.method === "GET") {
+      res.writeHead(200, { "Content-Type": "text/plain; charset=utf-8" });
+      return res.end(mcpDescription());
+    }
+    if (req.method === "POST") {
+      try {
+        const raw = await readBody(req);
+        let parsed: unknown;
+        try {
+          parsed = JSON.parse(raw);
+        } catch {
+          return json(res, 400, { jsonrpc: "2.0", id: null, error: { code: -32700, message: "parse error" } });
+        }
+        const answer = await handleMcp(parsed);
+        /*
+         * A notification gets 202 and an empty body. Answering one with a
+         * JSON-RPC envelope makes a conforming client treat the reply as
+         * unsolicited and, in some, raise an error the caller never caused.
+         */
+        if (answer === null) {
+          res.writeHead(202);
+          return res.end();
+        }
+        return json(res, 200, answer);
+      } catch (err) {
+        return json(res, 500, {
+          jsonrpc: "2.0",
+          id: null,
+          error: { code: -32603, message: clientError(err) },
+        });
+      }
+    }
+  }
+
   if (req.method === "GET" && url.pathname === "/api/verify/challenge") {
     try {
       const issued = await concordium.issueChallenge();
