@@ -179,6 +179,20 @@ export const config = {
   workerWalletSetId: process.env.WORKER_WALLET_SET_ID?.trim() || "",
   telegramBotToken: process.env.TELEGRAM_BOT_TOKEN?.trim() || "",
 
+  /**
+   * Refuse to hire anyone who has not proved a Concordium identity.
+   *
+   * OFF by default, and that default is a judgement rather than caution. The
+   * 26 people already earning through Patron signed up before this layer
+   * existed; switching it on without warning would strand them mid-job, and
+   * "we changed the rules under you" is not a thing an escrow product gets to
+   * do. Verification currently informs the decision and settles ties. A
+   * deployment that must gate on it — one paying into regulated jurisdictions,
+   * say — turns this on deliberately and tells its workers first.
+   */
+  requireConcordiumVerification:
+    (process.env.REQUIRE_CONCORDIUM_VERIFICATION?.trim() || "false").toLowerCase() === "true",
+
   port: Number(process.env.PORT ?? 8787),
 };
 
