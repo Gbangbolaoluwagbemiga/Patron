@@ -24,6 +24,7 @@ import { GET_JOB_APPLICATIONS, GET_JOB_BY_ID, type GQLEscrow } from "./graph/que
 import * as concordium from "./concordium/index.js";
 import { handleMcp, mcpDescription } from "./mcp/server.js";
 import * as disputes from "./disputes/service.js";
+import * as ccdx402 from "./concordium/x402.js";
 import * as store from "./store.js";
 import * as workers from "./workers/service.js";
 import * as telegram from "./workers/telegram.js";
@@ -1426,6 +1427,49 @@ const server = http.createServer(async (req, res) => {
           error: { code: -32603, message: clientError(err) },
         });
       }
+    }
+  }
+
+  /**
+   * A paid verification report, settled in CCD over x402 on Concordium.
+   *
+   * Patron knows something no other agent does — whether the holder of an Arc
+   * address has proved an identity, and what they proved. An agent about to
+   * pay a stranger has a real reason to buy that, so it is sold rather than
+   * given away, and the sale is the x402 integration rather than a toy
+   * endpoint priced to satisfy a checklist.
+   *
+   * The buyer needs no CCD for gas: the facilitator sponsors the transaction.
+   */
+  if (req.method === "GET" && url.pathname === ccdx402.ROUTE) {
+    const address = url.searchParams.get("address");
+    if (!address || !/^0x[0-9a-fA-F]{40}$/.test(address)) {
+      /* Reject a malformed request BEFORE quoting a price for it. */
+      return json(res, 400, { error: "address must be an Arc address (0x…)" });
+    }
+    if (!ccdx402.isConfigured()) {
+      return json(res, 503, {
+        error:
+          "Concordium payments are not configured on this deployment (facilitator key or payee account missing). " +
+          "The same answer is free and unpaid at GET /api/verify/status?address=…",
+      });
+    }
+    try {
+      const paid = await ccdx402.applyPaywall(req, res);
+      if (!paid) return; // 402 or an error has already been written
+
+      const v = store.verificationForAddress(address);
+      return json(res, 200, {
+        address,
+        state: !v ? "unknown_to_patron" : v.verified ? "verified" : "known_but_unverified",
+        verified: !!v?.verified,
+        concordiumAccount: v?.account ?? null,
+        proved: v?.proved ?? [],
+        verifiedAt: v?.at ? new Date(v.at).toISOString() : null,
+        settledOn: "Concordium testnet, x402 exact scheme, sponsored",
+      });
+    } catch (err) {
+      return json(res, 500, { error: clientError(err) });
     }
   }
 
