@@ -362,7 +362,29 @@ async function checkAccountControl(
     };
   }
 
-  const ok = await verifyMessageSignature(issued.challenge, signature, info);
+  /*
+   * verifyMessageSignature THROWS on a malformed signature rather than
+   * returning false, and the throw escaped to the server's generic handler —
+   * so a contractor proving their identity was answered with a 500 reading
+   * "Could not open this commission", which is both wrong and frightening.
+   *
+   * A signature that cannot be parsed is a failed proof, not a server fault.
+   * It belongs here, as "unverified" with a reason, exactly like a signature
+   * that parses and does not match.
+   */
+  let ok = false;
+  try {
+    ok = await verifyMessageSignature(issued.challenge, signature, info);
+  } catch (err: any) {
+    return {
+      verdict: "unverified",
+      proved: [],
+      reasons: [`signature could not be read: ${err?.message ?? err}`],
+      challenge: issued.challenge,
+      blockHeight: issued.blockHeight,
+    };
+  }
+
   return {
     verdict: ok ? "verified" : "unverified",
     proved: ok ? [`controls Concordium account ${account}`] : [],

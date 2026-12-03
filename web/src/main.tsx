@@ -13,6 +13,7 @@ import Payments from "./pages/Payments.tsx";
 import Freelancers from "./pages/Freelancers.tsx";
 import Work from "./pages/Work.tsx";
 import MyJobs from "./pages/MyJobs.tsx";
+import Verify from "./pages/Verify.tsx";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
@@ -29,6 +30,7 @@ createRoot(document.getElementById("root")!).render(
             <Route path="freelancers" element={<Freelancers />} />
           <Route path="work" element={<Work />} />
           <Route path="my-jobs" element={<MyJobs />} />
+          <Route path="verify" element={<Verify />} />
           {/* Anything else rendered an empty frame — a blank page reads as a
               broken site, and a mistyped or stale link is the likeliest way a
               judge arrives somewhere that doesn't exist. */}
