@@ -247,8 +247,45 @@ function addChainIdColumn(): void {
   const filled = db.prepare(`UPDATE tasks SET chain_id = ? WHERE chain_id IS NULL`).run(ARC_TESTNET_CHAIN_ID);
   console.log(`[store] added tasks.chain_id and marked ${filled.changes} pre-cutover task(s) as Arc testnet (${ARC_TESTNET_CHAIN_ID})`);
 }
+/**
+ * Concordium identity columns on workers.
+ *
+ * Additive and nullable, because the 26 people already earning through Patron
+ * signed up before this layer existed and must not be locked out of work they
+ * are mid-way through. An unverified worker is not a rejected worker — the
+ * absence of a verification is the absence of a measurement, not a finding
+ * against them. Same rule as an unreadable cover letter.
+ *
+ *   concordium_account  base58 account they proved control of
+ *   concordium_badge    CIS-8004 token address, when they also carry a badge
+ *   verified_at         when the proof was accepted, ms
+ *   verified_proved     JSON array of what was proven, in words. NEVER the
+ *                       underlying attributes: Patron stores that someone is
+ *                       over 18, never their date of birth. The moment we keep
+ *                       the attribute we are a data controller, which is the
+ *                       outcome this whole design exists to avoid.
+ */
+function addWorkerIdentityColumns(): void {
+  const cols = db.prepare(`PRAGMA table_info(workers)`).all() as { name: string }[];
+  const have = new Set(cols.map((c) => c.name));
+  const wanted: [string, string][] = [
+    ["concordium_account", "TEXT"],
+    ["concordium_badge", "TEXT"],
+    ["verified_at", "INTEGER"],
+    ["verified_proved", "TEXT"],
+  ];
+  let added = 0;
+  for (const [name, type] of wanted) {
+    if (have.has(name)) continue;
+    db.exec(`ALTER TABLE workers ADD COLUMN ${name} ${type}`);
+    added++;
+  }
+  if (added > 0) console.log(`[store] added ${added} Concordium identity column(s) to workers`);
+}
+
 addChainIdColumn();
 addLedgerChainId();
+addWorkerIdentityColumns();
 
 function repairOnce(name: string, run: () => void): void {
   const done = db.prepare(`SELECT 1 FROM applied_repairs WHERE name = ?`).get(name);
@@ -614,6 +651,14 @@ export interface WorkerRow {
   walletAddress: string | null;
   mode: "managed" | "own";
   createdAt: number;
+  /** Concordium account whose control they proved, if any. */
+  concordiumAccount: string | null;
+  /** CIS-8004 badge token address, if they carry one. */
+  concordiumBadge: string | null;
+  /** When verification was accepted (ms), or null if never. */
+  verifiedAt: number | null;
+  /** What was proven, in words. Never the attribute values themselves. */
+  verifiedProved: string[];
 }
 
 function toWorker(r: Record<string, unknown>): WorkerRow {
@@ -627,10 +672,41 @@ function toWorker(r: Record<string, unknown>): WorkerRow {
     walletAddress: (r.wallet_address as string | null) ?? null,
     mode: r.mode as "managed" | "own",
     createdAt: r.created_at as number,
+    concordiumAccount: (r.concordium_account as string | null) ?? null,
+    concordiumBadge: (r.concordium_badge as string | null) ?? null,
+    verifiedAt: (r.verified_at as number | null) ?? null,
+    /*
+     * Parsed defensively. A malformed blob here must degrade to "we know
+     * nothing" rather than throw, because this row is read on the hiring path
+     * and a JSON error would take down scoring for every applicant, not just
+     * the one with the bad row.
+     */
+    verifiedProved: (() => {
+      const raw = r.verified_proved as string | null;
+      if (!raw) return [];
+      try {
+        const parsed = JSON.parse(raw);
+        return Array.isArray(parsed) ? parsed.map(String) : [];
+      } catch {
+        return [];
+      }
+    })(),
   };
 }
 
-export function insertWorker(w: Omit<WorkerRow, "createdAt">): WorkerRow {
+/**
+ * A new worker is never verified, so the identity fields are not part of the
+ * insert at all. Requiring callers to pass four nulls at every signup site
+ * would be noise that invites someone to pass a non-null by mistake — the
+ * only way a worker becomes verified is setWorkerVerification, after a proof
+ * has actually been checked against the chain.
+ */
+export type NewWorker = Omit<
+  WorkerRow,
+  "createdAt" | "concordiumAccount" | "concordiumBadge" | "verifiedAt" | "verifiedProved"
+>;
+
+export function insertWorker(w: NewWorker): WorkerRow {
   db.prepare(
     `INSERT INTO workers (id, handle, channel, channel_ref, skills, wallet_id, wallet_address, mode, created_at)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -677,6 +753,53 @@ export function setWorkerSkills(id: string, skills: string): void {
 /** Graduation: a managed worker moves to their own wallet. Mode A is a ramp, not a trap. */
 export function setWorkerOwnWallet(id: string, address: string): void {
   db.prepare(`UPDATE workers SET wallet_address = ?, wallet_id = NULL, mode = 'own' WHERE id = ?`).run(address, id);
+}
+
+/**
+ * Record an accepted verification.
+ *
+ * Takes the WORDS of what was proven, never the attributes. "is 18 or older"
+ * is a fact about a policy being met; a date of birth is personal data we
+ * would then be obliged to protect, and holding it would defeat the point of
+ * proving it in zero knowledge.
+ */
+export function setWorkerVerification(
+  id: string,
+  v: { account: string; badge?: string | null; proved: string[] },
+): void {
+  db.prepare(
+    `UPDATE workers SET concordium_account = ?, concordium_badge = ?, verified_at = ?, verified_proved = ? WHERE id = ?`,
+  ).run(v.account, v.badge ?? null, Date.now(), JSON.stringify(v.proved), id);
+}
+
+/** Drop a verification — a revoked credential, or a worker unlinking an account. */
+export function clearWorkerVerification(id: string): void {
+  db.prepare(
+    `UPDATE workers SET concordium_account = NULL, concordium_badge = NULL, verified_at = NULL, verified_proved = NULL WHERE id = ?`,
+  ).run(id);
+}
+
+/**
+ * Is the holder of this Arc address a verified human?
+ *
+ * Returns null when we have no worker row at all, which is DIFFERENT from a
+ * worker who exists and is unverified. A caller that collapses the two would
+ * treat "someone who applied with their own wallet and we have never met" the
+ * same as "someone who declined to verify", and only one of those is a choice
+ * they made.
+ */
+export function verificationForAddress(
+  address: string,
+): { verified: boolean; account: string | null; badge: string | null; proved: string[]; at: number | null } | null {
+  const w = getWorkerByAddress(address);
+  if (!w) return null;
+  return {
+    verified: w.verifiedAt !== null && w.concordiumAccount !== null,
+    account: w.concordiumAccount,
+    badge: w.concordiumBadge,
+    proved: w.verifiedProved,
+    at: w.verifiedAt,
+  };
 }
 
 export function setPollerInt(key: string, value: number): void {
