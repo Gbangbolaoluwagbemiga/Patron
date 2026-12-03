@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Patron — Concordium registry admin</title>
+    <style>
+      :root { color-scheme: light dark; --bg:#fbfbfd; --fg:#16161a; --mut:#6b6b76; --line:#e3e3e8; --ok:#0a7d49; --bad:#b4251d; --card:#fff; }
+      @media (prefers-color-scheme: dark) {
+        :root { --bg:#131316; --fg:#ededf0; --mut:#9a9aa5; --line:#2a2a31; --ok:#4ade80; --bad:#f87171; --card:#1a1a1f; }
+      }
+      * { box-sizing: border-box; }
+      body { margin:0; background:var(--bg); color:var(--fg); font:15px/1.55 ui-sans-serif,-apple-system,"Segoe UI",sans-serif; padding:32px 16px; }
+      main { max-width: 740px; margin: 0 auto; }
+      h1 { font-size:20px; margin:0 0 4px; }
+      p.sub { color:var(--mut); margin:0 0 28px; }
+      section { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:18px 20px; margin-bottom:18px; }
+      h2 { font-size:15px; margin:0 0 6px; }
+      .why { color:var(--mut); font-size:13.5px; margin:0 0 14px; }
+      button { font:inherit; font-weight:600; padding:9px 16px; border-radius:8px; border:1px solid var(--line); background:var(--fg); color:var(--bg); cursor:pointer; }
+      button:disabled { opacity:.45; cursor:not-allowed; }
+      button.ghost { background:transparent; color:var(--fg); }
+      code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size:12.5px; }
+      pre { background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:10px 12px; overflow-x:auto; white-space:pre-wrap; word-break:break-all; margin:12px 0 0; }
+      .row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+      .ok { color:var(--ok); } .bad { color:var(--bad); }
+      dl { display:grid; grid-template-columns:auto 1fr; gap:4px 14px; margin:0 0 14px; font-size:13.5px; }
+      dt { color:var(--mut); } dd { margin:0; word-break:break-all; font-family:ui-monospace,monospace; font-size:12.5px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Concordium registry admin</h1>
+      <p class="sub">
+        Local only. Signing happens in the Concordium browser extension — this page never
+        sees a private key, and nothing here is deployed.
+      </p>
+      <div id="app">Loading…</div>
+    </main>
+    <script type="module" src="/src/sign.ts"></script>
+  </body>
+</html>

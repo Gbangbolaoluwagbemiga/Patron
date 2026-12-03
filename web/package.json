@@ -10,6 +10,9 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@concordium/browser-wallet-api-helpers": "^3.3.0",
+    "@concordium/web-sdk": "^12.1.0",
+    "@protobuf-ts/grpcweb-transport": "^2.11.1",
     "framer-motion": "^12.42.2",
     "react": "^19.2.7",
     "react-dom": "^19.2.7",
