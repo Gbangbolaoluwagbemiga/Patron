@@ -23,6 +23,7 @@ import { graphQuery, isGraphConfigured } from "./graph/client.js";
 import { GET_JOB_APPLICATIONS, GET_JOB_BY_ID, type GQLEscrow } from "./graph/queries.js";
 import * as concordium from "./concordium/index.js";
 import { handleMcp, mcpDescription } from "./mcp/server.js";
+import * as disputes from "./disputes/service.js";
 import * as store from "./store.js";
 import * as workers from "./workers/service.js";
 import * as telegram from "./workers/telegram.js";
@@ -1258,6 +1259,118 @@ const server = http.createServer(async (req, res) => {
    * registry MCP does — a bare endpoint that 404s to a curious developer is a
    * dead end.
    */
+  /**
+   * ── Disputes, heard by people who can be found ────────────────────────────
+   *
+   * Patron raises, draws the panel, checks every signature and counts. It does
+   * not vote and cannot overrule — the agent holding the money is deliberately
+   * not the one deciding who was right.
+   */
+  if (req.method === "POST" && url.pathname === "/api/arbiter/enrol") {
+    try {
+      const b = JSON.parse(await readBody(req)) as { workerId?: string };
+      if (!b.workerId) return json(res, 400, { error: "workerId is required" });
+      const a = disputes.enrolArbiter(b.workerId);
+      return json(res, 200, { id: a.id, handle: a.handle, account: a.concordiumAccount, proved: a.proved });
+    } catch (err) {
+      /* "verify first" is the caller's to fix, not a server fault. */
+      return json(res, 400, { error: clientError(err) });
+    }
+  }
+
+  if (req.method === "GET" && url.pathname === "/api/arbiters") {
+    const list = store.listArbiters(true);
+    return json(res, 200, {
+      count: list.length,
+      panelSize: disputes.PANEL_SIZE,
+      enough: list.length >= disputes.PANEL_SIZE,
+      arbiters: list.map((a) => ({ id: a.id, handle: a.handle, account: a.concordiumAccount, proved: a.proved })),
+    });
+  }
+
+  if (req.method === "GET" && url.pathname === "/api/disputes") {
+    const rows = store.listDisputes(50);
+    return json(res, 200, {
+      count: rows.length,
+      disputes: rows.map((d) => ({
+        ...d,
+        panel: d.panel.map((id) => store.getArbiter(id)?.handle ?? id),
+        votes: store.votesFor(d.id).map((v) => ({
+          arbiter: store.getArbiter(v.arbiterId)?.handle ?? v.arbiterId,
+          verdict: v.verdict,
+          reasoning: v.reasoning,
+          at: new Date(v.castAt).toISOString(),
+        })),
+      })),
+    });
+  }
+
+  if (req.method === "POST" && url.pathname === "/api/disputes") {
+    try {
+      const b = JSON.parse(await readBody(req)) as Record<string, any>;
+      const d = await disputes.raiseDispute(
+        {
+          escrowId: String(b.escrowId ?? ""),
+          milestoneIndex: Number(b.milestoneIndex ?? 0),
+          raisedBy: b.raisedBy ?? "patron",
+          raisedByAddress: b.raisedByAddress ?? null,
+          reason: String(b.reason ?? ""),
+          contractorAddress: b.contractorAddress ?? null,
+          clientAddress: b.clientAddress ?? null,
+        },
+        (reasoning, target) =>
+          store.recordDecision({
+            id: randomUUID(),
+            taskId: "",
+            type: "dispute_raised",
+            reasoning,
+            target,
+            timestamp: Date.now(),
+          }),
+      );
+      return json(res, 200, d);
+    } catch (err: any) {
+      /*
+       * Too few arbiters is a 409, not a 500. It means the panel could not be
+       * seated, which is a state of the world the caller can act on by
+       * enrolling more — not something that went wrong inside Patron.
+       */
+      if (err instanceof disputes.NotEnoughArbiters) {
+        /* Its message names the numbers; clientError would discard them. */
+        console.error("[api]", err.message);
+        return json(res, 409, { error: err.message, eligible: err.eligible, needed: err.needed });
+      }
+      return json(res, 400, { error: clientError(err) });
+    }
+  }
+
+  if (req.method === "POST" && url.pathname === "/api/disputes/vote") {
+    try {
+      const b = JSON.parse(await readBody(req)) as Record<string, any>;
+      const out = await disputes.castVote({
+        disputeId: String(b.disputeId ?? ""),
+        arbiterId: String(b.arbiterId ?? ""),
+        verdict: b.verdict,
+        reasoning: String(b.reasoning ?? ""),
+        challenge: String(b.challenge ?? ""),
+        signature: b.signature,
+      });
+      const settled = disputes.settle(out.dispute.id, (reasoning, target) =>
+        store.recordDecision({
+          id: randomUUID(),
+          taskId: "",
+          type: "dispute_resolved",
+          reasoning,
+          target,
+          timestamp: Date.now(),
+        }),
+      );
+      return json(res, 200, { tally: out.tally, outcome: settled.outcome, deadlocked: settled.deadlocked });
+    } catch (err) {
+      return json(res, 400, { error: clientError(err) });
+    }
+  }
+
   if (url.pathname === "/mcp") {
     if (req.method === "GET") {
       res.writeHead(200, { "Content-Type": "text/plain; charset=utf-8" });

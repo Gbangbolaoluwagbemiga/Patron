@@ -287,6 +287,66 @@ addChainIdColumn();
 addLedgerChainId();
 addWorkerIdentityColumns();
 
+/**
+ * ── Disputes, judged by people who can be found ─────────────────────────────
+ *
+ * An arbiter is someone anonymous deciding who gets other people's money,
+ * which is exactly the accountability hole this whole layer exists to close.
+ * So an arbiter must hold a proved Concordium identity, every vote is signed
+ * by the account that proved it, and the panel is drawn by a seed Patron does
+ * not choose.
+ *
+ * Votes are stored with their signature and the challenge they answered, so a
+ * ruling is non-repudiable: an arbiter cannot later say the vote was not
+ * theirs, and Patron cannot invent one on their behalf.
+ */
+db.exec(`
+  CREATE TABLE IF NOT EXISTS arbiters (
+    id TEXT PRIMARY KEY,
+    handle TEXT NOT NULL,
+    worker_id TEXT,                     -- the worker row whose verification they used
+    concordium_account TEXT NOT NULL,   -- the identity that must not be conflicted
+    proved TEXT NOT NULL,               -- JSON array of sentences, never attributes
+    active INTEGER NOT NULL DEFAULT 1,
+    created_at INTEGER NOT NULL
+  );
+  CREATE UNIQUE INDEX IF NOT EXISTS arbiters_account ON arbiters (concordium_account);
+
+  CREATE TABLE IF NOT EXISTS disputes (
+    id TEXT PRIMARY KEY,
+    escrow_id TEXT NOT NULL,
+    milestone_index INTEGER NOT NULL DEFAULT 0,
+    chain_id INTEGER,
+    raised_by TEXT NOT NULL,            -- 'contractor' | 'client' | 'patron'
+    raised_by_address TEXT,
+    reason TEXT NOT NULL,
+    contractor_address TEXT,
+    client_address TEXT,
+    status TEXT NOT NULL,               -- 'voting' | 'resolved' | 'abandoned'
+    outcome TEXT,                       -- 'release' | 'refund' | 'split'
+    seed_block_hash TEXT,               -- the Concordium block that drew the panel
+    seed_block_height TEXT,
+    panel TEXT NOT NULL,                -- JSON array of arbiter ids
+    created_at INTEGER NOT NULL,
+    resolved_at INTEGER
+  );
+  CREATE INDEX IF NOT EXISTS disputes_escrow ON disputes (escrow_id);
+
+  CREATE TABLE IF NOT EXISTS dispute_votes (
+    id TEXT PRIMARY KEY,
+    dispute_id TEXT NOT NULL,
+    arbiter_id TEXT NOT NULL,
+    verdict TEXT NOT NULL,              -- 'release' | 'refund' | 'split'
+    reasoning TEXT NOT NULL,
+    challenge TEXT NOT NULL,            -- what they signed
+    signature TEXT NOT NULL,            -- JSON, as returned by the wallet
+    cast_at INTEGER NOT NULL
+  );
+  CREATE UNIQUE INDEX IF NOT EXISTS dispute_votes_one_each ON dispute_votes (dispute_id, arbiter_id);
+`);
+
+
+
 function repairOnce(name: string, run: () => void): void {
   const done = db.prepare(`SELECT 1 FROM applied_repairs WHERE name = ?`).get(name);
   if (done) return;
@@ -931,4 +991,210 @@ export function watchedBy(channel: string, channelRef: string): string[] {
   return (
     db.prepare(`SELECT address FROM client_watchers WHERE channel = ? AND channel_ref = ?`).all(channel, channelRef) as any[]
   ).map((r) => r.address);
+}
+
+// ── Arbiters and disputes ───────────────────────────────────────────────────
+
+export interface ArbiterRow {
+  id: string;
+  handle: string;
+  workerId: string | null;
+  concordiumAccount: string;
+  proved: string[];
+  active: boolean;
+  createdAt: number;
+}
+
+function toArbiter(r: any): ArbiterRow {
+  let proved: string[] = [];
+  try {
+    const p = JSON.parse(r.proved ?? "[]");
+    proved = Array.isArray(p) ? p.map(String) : [];
+  } catch {
+    /* a malformed blob must not take down the panel draw */
+  }
+  return {
+    id: r.id,
+    handle: r.handle,
+    workerId: r.worker_id ?? null,
+    concordiumAccount: r.concordium_account,
+    proved,
+    active: r.active === 1,
+    createdAt: r.created_at,
+  };
+}
+
+export function upsertArbiter(a: {
+  id: string;
+  handle: string;
+  workerId?: string | null;
+  concordiumAccount: string;
+  proved: string[];
+}): ArbiterRow {
+  /*
+   * Keyed on the Concordium ACCOUNT, not on the handle or the worker row.
+   * The account is the thing that cannot be minted for free, so it is the only
+   * key under which "register again" must mean "the same arbiter" rather than
+   * "a second seat on the panel".
+   */
+  db.prepare(
+    `INSERT INTO arbiters (id, handle, worker_id, concordium_account, proved, active, created_at)
+     VALUES (?, ?, ?, ?, ?, 1, ?)
+     ON CONFLICT(concordium_account) DO UPDATE SET handle = excluded.handle, proved = excluded.proved, active = 1`,
+  ).run(a.id, a.handle, a.workerId ?? null, a.concordiumAccount, JSON.stringify(a.proved), Date.now());
+  return arbiterByAccount(a.concordiumAccount)!;
+}
+
+export function arbiterByAccount(account: string): ArbiterRow | null {
+  const r = db.prepare(`SELECT * FROM arbiters WHERE concordium_account = ?`).get(account) as any;
+  return r ? toArbiter(r) : null;
+}
+
+export function getArbiter(id: string): ArbiterRow | null {
+  const r = db.prepare(`SELECT * FROM arbiters WHERE id = ?`).get(id) as any;
+  return r ? toArbiter(r) : null;
+}
+
+export function listArbiters(activeOnly = true): ArbiterRow[] {
+  const rows = db
+    .prepare(`SELECT * FROM arbiters ${activeOnly ? "WHERE active = 1" : ""} ORDER BY created_at ASC`)
+    .all() as any[];
+  return rows.map(toArbiter);
+}
+
+export interface DisputeRow {
+  id: string;
+  escrowId: string;
+  milestoneIndex: number;
+  chainId: number | null;
+  raisedBy: string;
+  raisedByAddress: string | null;
+  reason: string;
+  contractorAddress: string | null;
+  clientAddress: string | null;
+  status: "voting" | "resolved" | "abandoned";
+  outcome: "release" | "refund" | "split" | null;
+  seedBlockHash: string | null;
+  seedBlockHeight: string | null;
+  panel: string[];
+  createdAt: number;
+  resolvedAt: number | null;
+}
+
+function toDispute(r: any): DisputeRow {
+  let panel: string[] = [];
+  try {
+    const p = JSON.parse(r.panel ?? "[]");
+    panel = Array.isArray(p) ? p.map(String) : [];
+  } catch {
+    /* unreadable panel is an empty panel, not a crash on the dispute list */
+  }
+  return {
+    id: r.id,
+    escrowId: r.escrow_id,
+    milestoneIndex: r.milestone_index,
+    chainId: r.chain_id ?? null,
+    raisedBy: r.raised_by,
+    raisedByAddress: r.raised_by_address ?? null,
+    reason: r.reason,
+    contractorAddress: r.contractor_address ?? null,
+    clientAddress: r.client_address ?? null,
+    status: r.status,
+    outcome: r.outcome ?? null,
+    seedBlockHash: r.seed_block_hash ?? null,
+    seedBlockHeight: r.seed_block_height ?? null,
+    panel,
+    createdAt: r.created_at,
+    resolvedAt: r.resolved_at ?? null,
+  };
+}
+
+export function insertDispute(d: Omit<DisputeRow, "createdAt" | "resolvedAt">): DisputeRow {
+  db.prepare(
+    `INSERT INTO disputes
+       (id, escrow_id, milestone_index, chain_id, raised_by, raised_by_address, reason,
+        contractor_address, client_address, status, outcome, seed_block_hash, seed_block_height,
+        panel, created_at, resolved_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)`,
+  ).run(
+    d.id,
+    d.escrowId,
+    d.milestoneIndex,
+    d.chainId,
+    d.raisedBy,
+    d.raisedByAddress,
+    d.reason,
+    d.contractorAddress,
+    d.clientAddress,
+    d.status,
+    d.outcome,
+    d.seedBlockHash,
+    d.seedBlockHeight,
+    JSON.stringify(d.panel),
+    Date.now(),
+  );
+  return getDispute(d.id)!;
+}
+
+export function getDispute(id: string): DisputeRow | null {
+  const r = db.prepare(`SELECT * FROM disputes WHERE id = ?`).get(id) as any;
+  return r ? toDispute(r) : null;
+}
+
+export function listDisputes(limit = 50): DisputeRow[] {
+  return (db.prepare(`SELECT * FROM disputes ORDER BY created_at DESC LIMIT ?`).all(limit) as any[]).map(toDispute);
+}
+
+export function openDisputeFor(escrowId: string, milestoneIndex: number): DisputeRow | null {
+  const r = db
+    .prepare(`SELECT * FROM disputes WHERE escrow_id = ? AND milestone_index = ? AND status = 'voting'`)
+    .get(escrowId, milestoneIndex) as any;
+  return r ? toDispute(r) : null;
+}
+
+export function resolveDisputeRow(id: string, outcome: "release" | "refund" | "split"): void {
+  db.prepare(`UPDATE disputes SET status = 'resolved', outcome = ?, resolved_at = ? WHERE id = ?`).run(
+    outcome,
+    Date.now(),
+    id,
+  );
+}
+
+export interface VoteRow {
+  id: string;
+  disputeId: string;
+  arbiterId: string;
+  verdict: "release" | "refund" | "split";
+  reasoning: string;
+  challenge: string;
+  signature: string;
+  castAt: number;
+}
+
+export function insertVote(v: Omit<VoteRow, "castAt">): void {
+  /*
+   * The unique index on (dispute_id, arbiter_id) does the work. A second vote
+   * from the same arbiter must fail loudly rather than overwrite the first —
+   * silently replacing a ruling is how a panel of three becomes a panel of
+   * whoever submitted last.
+   */
+  db.prepare(
+    `INSERT INTO dispute_votes (id, dispute_id, arbiter_id, verdict, reasoning, challenge, signature, cast_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+  ).run(v.id, v.disputeId, v.arbiterId, v.verdict, v.reasoning, v.challenge, v.signature, Date.now());
+}
+
+export function votesFor(disputeId: string): VoteRow[] {
+  return (
+    db.prepare(`SELECT * FROM dispute_votes WHERE dispute_id = ? ORDER BY cast_at ASC`).all(disputeId) as any[]
+  ).map((r) => ({
+    id: r.id,
+    disputeId: r.dispute_id,
+    arbiterId: r.arbiter_id,
+    verdict: r.verdict,
+    reasoning: r.reasoning,
+    challenge: r.challenge,
+    signature: r.signature,
+    castAt: r.cast_at,
+  }));
 }

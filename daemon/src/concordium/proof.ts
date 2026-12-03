@@ -446,3 +446,31 @@ export async function verifyIdentity(input: {
     blockHeight: issued.blockHeight,
   };
 }
+
+/**
+ * Prove control of an account by signing a challenge, with no ZK proof.
+ *
+ * Used where the identity has ALREADY been proved and what is needed now is
+ * attribution: an arbiter casting a ruling has verified once, at enrolment,
+ * and does not need to re-prove their age every time they vote. Asking them
+ * to would be security theatre that makes voting annoying enough to skip.
+ *
+ * Still consumes the challenge, so one challenge buys one vote.
+ */
+export async function verifySignedChallenge(
+  account: string,
+  signature: AccountTransactionSignature,
+  claimedChallenge: string,
+): Promise<ProofResult> {
+  const issued = consume(claimedChallenge);
+  if (!issued) {
+    return {
+      verdict: "unverified",
+      proved: [],
+      reasons: ["challenge was not issued by this daemon, has expired, or has already been used"],
+      challenge: claimedChallenge,
+      blockHeight: null,
+    };
+  }
+  return checkAccountControl(account, signature, issued);
+}
