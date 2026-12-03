@@ -1288,13 +1288,36 @@ const server = http.createServer(async (req, res) => {
     });
   }
 
+  if (req.method === "GET" && url.pathname === "/api/arbiter/me") {
+    const workerId = url.searchParams.get("workerId");
+    if (!workerId) return json(res, 400, { error: "workerId is required" });
+    const worker = store.getWorker(workerId);
+    if (!worker) return json(res, 200, { known: false, eligible: false, enrolled: false });
+    const eligible = worker.verifiedAt !== null && !!worker.concordiumAccount;
+    const arbiter = worker.concordiumAccount ? store.arbiterByAccount(worker.concordiumAccount) : null;
+    return json(res, 200, {
+      known: true,
+      eligible,
+      enrolled: !!arbiter,
+      arbiterId: arbiter?.id ?? null,
+      account: worker.concordiumAccount,
+      handle: worker.handle,
+    });
+  }
+
   if (req.method === "GET" && url.pathname === "/api/disputes") {
     const rows = store.listDisputes(50);
     return json(res, 200, {
       count: rows.length,
       disputes: rows.map((d) => ({
         ...d,
-        panel: d.panel.map((id) => store.getArbiter(id)?.handle ?? id),
+        /*
+         * Both. The handle is for a reader; the id is how a page knows whether
+         * the person looking at it is seated on this panel. Returning only
+         * handles would force the client to match on a display name, which two
+         * arbiters can share.
+         */
+        panel: d.panel.map((id) => ({ id, handle: store.getArbiter(id)?.handle ?? id })),
         votes: store.votesFor(d.id).map((v) => ({
           arbiter: store.getArbiter(v.arbiterId)?.handle ?? v.arbiterId,
           verdict: v.verdict,

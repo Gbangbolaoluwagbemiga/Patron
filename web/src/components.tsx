@@ -106,6 +106,13 @@ export function Nav({ connected }: { connected: boolean }) {
     { to: "/decisions", label: "The Guild Master's Hand", icon: IconBrain },
     { to: "/payments", label: "Account of Monies", icon: IconCoin },
     { to: "/freelancers", label: "Register of Adventurers", icon: IconFlag },
+    /*
+     * Always visible, even at zero disputes — and especially then. A dispute
+     * channel that only appears once something has gone wrong is a channel
+     * nobody knows exists until they need it, which is the moment they are
+     * least inclined to go looking. The empty state says so in a sentence.
+     */
+    { to: "/disputes", label: "The Arbiters", icon: IconFlag },
     // Always here. This was gated twice — first on having spent something,
     // then on having a wallet connected — and both times the effect was a page
     // nobody could find. The page itself already answers every case: connect a

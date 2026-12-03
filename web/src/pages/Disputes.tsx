@@ -1,0 +1,374 @@
+import { useCallback, useEffect, useState } from "react";
+import { DAEMON_URL } from "../api";
+
+/**
+ * /disputes — the arbitration record, in public.
+ *
+ * WHY THIS PAGE IS PUBLIC AND NOT A DASHBOARD
+ *
+ * The claim behind this whole layer is that a ruling is attributable: an
+ * escrow release traces to a decision, to a panel, to people who can be found.
+ * A claim like that is worth nothing if the only person who can check it is
+ * the operator. So every dispute, every seat, every vote and every written
+ * reason is readable by anyone, including the block hash the panel was drawn
+ * from — which is the one number that lets a reader prove Patron did not pick
+ * the judges.
+ *
+ * The voting controls appear only for someone seated on that panel. Everyone
+ * else sees the same record, read-only.
+ */
+
+type Verdict = "release" | "refund" | "split";
+
+interface Vote {
+  arbiter: string;
+  verdict: Verdict;
+  reasoning: string;
+  at: string;
+}
+
+interface Dispute {
+  id: string;
+  escrowId: string;
+  milestoneIndex: number;
+  raisedBy: string;
+  reason: string;
+  status: "voting" | "resolved" | "abandoned";
+  outcome: Verdict | null;
+  seedBlockHash: string | null;
+  seedBlockHeight: string | null;
+  panel: { id: string; handle: string }[];
+  votes: Vote[];
+  createdAt: number;
+  resolvedAt: number | null;
+}
+
+interface Me {
+  known: boolean;
+  eligible: boolean;
+  enrolled: boolean;
+  arbiterId: string | null;
+  handle?: string;
+}
+
+const VERDICTS: { key: Verdict; label: string; blurb: string }[] = [
+  { key: "release", label: "Release", blurb: "The work meets the brief. Pay the contractor." },
+  { key: "refund", label: "Refund", blurb: "It does not. Return the money to the client." },
+  { key: "split", label: "Split", blurb: "Partly delivered. Divide it." },
+];
+
+export default function Disputes() {
+  const [disputes, setDisputes] = useState<Dispute[] | null>(null);
+  const [me, setMe] = useState<Me | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const workerId = window.localStorage.getItem("patron.worker.id") ?? "";
+
+  const load = useCallback(async () => {
+    try {
+      const d = await (await fetch(`${DAEMON_URL}/api/disputes`)).json();
+      setDisputes(d.disputes ?? []);
+    } catch {
+      setDisputes([]);
+    }
+    if (workerId) {
+      try {
+        setMe(await (await fetch(`${DAEMON_URL}/api/arbiter/me?workerId=${encodeURIComponent(workerId)}`)).json());
+      } catch {
+        /* not knowing whether you are an arbiter must not blank the record */
+      }
+    }
+  }, [workerId]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  async function enrol() {
+    setError(null);
+    try {
+      const res = await fetch(`${DAEMON_URL}/api/arbiter/enrol`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ workerId }),
+      });
+      const body = await res.json();
+      if (!res.ok) throw new Error(body.error ?? "Could not enrol.");
+      await load();
+    } catch (err: any) {
+      setError(String(err?.message ?? err));
+    }
+  }
+
+  return (
+    <div className="page dsp">
+      <div className="page-header">
+        <h1>Disputes</h1>
+      </div>
+      <p className="page-sub">
+        When a delivery is contested, the money does not move on Patron's opinion. A panel of people who have
+        proved a real identity rules on it, each vote signed by the account that proved it.
+      </p>
+
+      <div className="keycard dsp-key">
+        <strong>Patron does not pick the panel.</strong> The draw is seeded by a finalized Concordium block hash
+        taken the moment the dispute is raised — recorded below, so anyone can recompute it. Patron also does not
+        vote, and will not break a deadlock in a dispute over money it is holding.
+      </div>
+
+      {me?.known && !me.enrolled && (
+        <div className="panel dsp-enrol">
+          <h2>{me.eligible ? "You can sit on panels" : "Arbiters must be verified"}</h2>
+          <p>
+            {me.eligible
+              ? "You have proved a Concordium identity, so you can be drawn to hear disputes. Rulings are public and signed in your name."
+              : "An anonymous arbiter is the problem this panel exists to solve. Prove a Concordium identity first and you can be drawn."}
+          </p>
+          {me.eligible ? (
+            <button className="dsp-btn" onClick={enrol}>
+              Enrol as an arbiter
+            </button>
+          ) : (
+            <a className="dsp-btn" href="/verify">
+              Verify your identity
+            </a>
+          )}
+          {error && <p className="dsp-error">{error}</p>}
+        </div>
+      )}
+
+      {disputes === null && <p className="page-sub">Reading the record…</p>}
+      {disputes?.length === 0 && (
+        <div className="panel">
+          <p style={{ margin: 0, opacity: 0.75 }}>
+            No disputes. Every delivery so far was either accepted or revised without one being raised.
+          </p>
+        </div>
+      )}
+
+      {disputes?.map((d) => (
+        <DisputeCard key={d.id} dispute={d} me={me} onChanged={load} />
+      ))}
+
+      <style>{`
+        .dsp .page-sub { max-width: 68ch; }
+        .dsp-key { margin-top: 22px; font-size: 15px; }
+        .dsp-key strong { color: var(--gold); font-weight: 600; }
+        .dsp-enrol { margin-top: 26px; }
+        .dsp-enrol h2 { font-family: var(--serif); font-size: 18px; margin: 0 0 8px; }
+        .dsp-enrol p { color: var(--muted); margin: 0 0 16px; max-width: 62ch; font-size: 14.5px; }
+        .dsp-btn {
+          display: inline-block; font: inherit; font-weight: 600; font-size: 14px; padding: 10px 20px;
+          border-radius: 999px; cursor: pointer; text-decoration: none;
+          border: 1px solid color-mix(in srgb, var(--gold) 55%, transparent);
+          background: color-mix(in srgb, var(--gold) 12%, transparent); color: var(--gold);
+        }
+        .dsp-btn:disabled { opacity: .5; cursor: progress; }
+        .dsp-error { color: var(--red); margin: 14px 0 0; font-size: 14px; }
+
+        .dsp-card { margin-top: 22px; }
+        .dsp-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+        .dsp-title { font-family: var(--serif); font-size: 19px; margin: 0; }
+        .dsp-state {
+          font-size: 11.5px; letter-spacing: .08em; text-transform: uppercase; padding: 4px 11px;
+          border-radius: 999px; border: 1px solid var(--border-hi); color: var(--muted);
+        }
+        .dsp-state[data-s="resolved"] { color: var(--green); border-color: color-mix(in srgb, var(--green) 45%, transparent); }
+        .dsp-state[data-s="voting"] { color: var(--gold); border-color: color-mix(in srgb, var(--gold) 45%, transparent); }
+        .dsp-reason { color: var(--text); margin: 14px 0 0; font-size: 15px; line-height: 1.6; }
+        .dsp-meta { display: grid; gap: 4px; margin: 16px 0 0; font-size: 12.5px; color: var(--faint); font-family: var(--mono); }
+        .dsp-meta span { overflow-wrap: anywhere; }
+
+        .dsp-panel { display: flex; gap: 8px; flex-wrap: wrap; margin: 18px 0 0; }
+        .dsp-seat {
+          font-size: 13px; padding: 5px 12px; border-radius: 999px;
+          border: 1px solid var(--border-hi); color: var(--muted);
+        }
+        .dsp-seat[data-voted="yes"] { color: var(--text); border-color: color-mix(in srgb, var(--green) 40%, transparent); }
+
+        .dsp-votes { margin: 20px 0 0; display: grid; gap: 14px; }
+        .dsp-vote { border-left: 2px solid var(--border-hi); padding-left: 14px; }
+        .dsp-vote[data-v="release"] { border-left-color: var(--green); }
+        .dsp-vote[data-v="refund"] { border-left-color: var(--red); }
+        .dsp-vote[data-v="split"] { border-left-color: var(--gold); }
+        .dsp-vote-who { font-size: 13.5px; color: var(--text); font-weight: 600; }
+        .dsp-vote-why { font-size: 14px; color: var(--muted); margin: 4px 0 0; line-height: 1.55; }
+
+        .dsp-outcome {
+          margin: 20px 0 0; padding: 14px 18px; border-radius: var(--radius-sm);
+          border: 1px solid color-mix(in srgb, var(--green) 32%, transparent);
+          background: color-mix(in srgb, var(--green) 7%, transparent); font-size: 14.5px;
+        }
+        .dsp-deadlock {
+          margin: 20px 0 0; padding: 14px 18px; border-radius: var(--radius-sm);
+          border: 1px solid color-mix(in srgb, var(--red) 32%, transparent); font-size: 14.5px; color: var(--muted);
+        }
+
+        .dsp-cast { margin: 22px 0 0; padding-top: 20px; border-top: 1px solid var(--border); }
+        .dsp-cast h3 { font-family: var(--serif); font-size: 16px; margin: 0 0 4px; }
+        .dsp-cast > p { color: var(--muted); font-size: 13.5px; margin: 0 0 14px; }
+        .dsp-choices { display: grid; gap: 8px; margin-bottom: 14px; }
+        .dsp-choice {
+          display: flex; gap: 10px; align-items: flex-start; padding: 11px 14px; cursor: pointer;
+          border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: 14px;
+        }
+        .dsp-choice[data-on="yes"] { border-color: var(--gold); background: color-mix(in srgb, var(--gold) 8%, transparent); }
+        .dsp-choice small { display: block; color: var(--faint); font-size: 12.5px; margin-top: 2px; }
+        .dsp-why {
+          width: 100%; font: inherit; font-size: 14px; padding: 11px 14px; border-radius: var(--radius-sm);
+          border: 1px solid var(--border); background: var(--surface); color: var(--text); resize: vertical;
+          min-height: 84px; margin-bottom: 14px;
+        }
+      `}</style>
+    </div>
+  );
+}
+
+function DisputeCard({ dispute, me, onChanged }: { dispute: Dispute; me: Me | null; onChanged: () => void }) {
+  const [verdict, setVerdict] = useState<Verdict | null>(null);
+  const [reasoning, setReasoning] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const seated = !!me?.arbiterId && dispute.panel.some((p) => p.id === me.arbiterId);
+  const alreadyVoted =
+    !!me?.handle && dispute.votes.some((v) => v.arbiter === me.handle);
+  const canVote = seated && !alreadyVoted && dispute.status === "voting";
+
+  async function cast() {
+    setError(null);
+    if (!verdict) return setError("Pick a verdict.");
+    if (reasoning.trim().length < 15) return setError("Write your reasoning — it goes on the public record beside the money.");
+    setBusy(true);
+    try {
+      const wallet = (window as any).concordium;
+      if (!wallet) throw new Error("The Concordium wallet extension is not available in this browser.");
+      const account = await wallet.connect();
+      if (!account) throw new Error("The wallet did not return an account.");
+
+      /* The challenge is minted server-side, like every other proof here. */
+      const issued = await (await fetch(`${DAEMON_URL}/api/verify/challenge`)).json();
+      if (!issued?.challenge) throw new Error(issued?.error ?? "Could not reach the Concordium node.");
+
+      const signature = await wallet.signMessage(account, issued.challenge);
+
+      const res = await fetch(`${DAEMON_URL}/api/disputes/vote`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          disputeId: dispute.id,
+          arbiterId: me!.arbiterId,
+          verdict,
+          reasoning,
+          challenge: issued.challenge,
+          signature,
+        }),
+      });
+      const body = await res.json();
+      if (!res.ok) throw new Error(body.error ?? "The vote was not recorded.");
+      onChanged();
+    } catch (err: any) {
+      const msg = String(err?.message ?? err);
+      setError(/reject|denied|cancel/i.test(msg) ? "You closed the wallet before signing. Nothing was recorded." : msg);
+    }
+    setBusy(false);
+  }
+
+  const voted = new Set(dispute.votes.map((v) => v.arbiter));
+
+  return (
+    <div className="panel dsp-card">
+      <div className="dsp-head">
+        <h2 className="dsp-title">
+          Escrow {dispute.escrowId} · milestone {dispute.milestoneIndex}
+        </h2>
+        <span className="dsp-state" data-s={dispute.status}>
+          {dispute.status === "resolved" ? `resolved — ${dispute.outcome}` : dispute.status}
+        </span>
+      </div>
+
+      <p className="dsp-reason">
+        Raised by the {dispute.raisedBy}: “{dispute.reason}”
+      </p>
+
+      <div className="dsp-meta">
+        <span>drawn from Concordium block {dispute.seedBlockHash ?? "—"}</span>
+        <span>at height {dispute.seedBlockHeight ?? "—"} · recompute the draw yourself</span>
+      </div>
+
+      <div className="dsp-panel">
+        {dispute.panel.map((p) => (
+          <span key={p.id} className="dsp-seat" data-voted={voted.has(p.handle) ? "yes" : "no"}>
+            {p.handle}
+            {voted.has(p.handle) ? " ✓" : " · yet to rule"}
+          </span>
+        ))}
+      </div>
+
+      {dispute.votes.length > 0 && (
+        <div className="dsp-votes">
+          {dispute.votes.map((v, i) => (
+            <div key={i} className="dsp-vote" data-v={v.verdict}>
+              <div className="dsp-vote-who">
+                {v.arbiter} voted {v.verdict}
+              </div>
+              <p className="dsp-vote-why">“{v.reasoning}”</p>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {dispute.status === "resolved" && (
+        <div className="dsp-outcome">
+          Resolved: <strong>{dispute.outcome}</strong>. Patron executed this ruling; it did not make it.
+        </div>
+      )}
+
+      {dispute.status === "voting" && dispute.votes.length >= dispute.panel.length && (
+        <div className="dsp-deadlock">
+          Every seat has ruled and no verdict holds a majority. Patron will not break a tie in a dispute over money
+          it is holding — the escrow stays locked pending a wider panel.
+        </div>
+      )}
+
+      {canVote && (
+        <div className="dsp-cast">
+          <h3>You are on this panel</h3>
+          <p>Your ruling is signed by your Concordium account and published with your reasoning.</p>
+          <div className="dsp-choices">
+            {VERDICTS.map((v) => (
+              <label key={v.key} className="dsp-choice" data-on={verdict === v.key ? "yes" : "no"}>
+                <input
+                  type="radio"
+                  name={`v-${dispute.id}`}
+                  checked={verdict === v.key}
+                  onChange={() => setVerdict(v.key)}
+                />
+                <span>
+                  <strong>{v.label}</strong>
+                  <small>{v.blurb}</small>
+                </span>
+              </label>
+            ))}
+          </div>
+          <textarea
+            className="dsp-why"
+            placeholder="Why. Name the acceptance criteria that were or were not met."
+            value={reasoning}
+            onChange={(e) => setReasoning(e.target.value)}
+          />
+          <button className="dsp-btn" onClick={cast} disabled={busy}>
+            {busy ? "Signing…" : "Sign and submit the ruling"}
+          </button>
+          {error && <p className="dsp-error">{error}</p>}
+        </div>
+      )}
+
+      {seated && alreadyVoted && (
+        <p style={{ marginTop: 18, fontSize: 13.5, color: "var(--faint)" }}>
+          You have ruled on this dispute. A vote cannot be changed — it is signed.
+        </p>
+      )}
+    </div>
+  );
+}

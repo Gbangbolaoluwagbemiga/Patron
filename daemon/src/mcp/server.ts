@@ -3,6 +3,7 @@ import * as store from "../store.js";
 import * as workers from "../workers/service.js";
 import { ORDER_FEE_USDC } from "../circle/x402-seller.js";
 import { explorerAddress, config } from "../config.js";
+import { PANEL_SIZE as DISPUTE_PANEL_SIZE } from "../disputes/panel.js";
 
 /**
  * Patron, as an MCP server.
@@ -198,6 +199,51 @@ const tools: Tool[] = [
           "Patron fronts the job budget from its own treasury and takes the x402 fee for the service. " +
           "The escrow is non-custodial: the contract can release to the contractor and Patron can never route it to itself.",
         instruction,
+      };
+    },
+  },
+
+  {
+    name: "disputes",
+    description:
+      "How contested deliveries are settled. Returns every dispute with its panel, the Concordium block hash the " +
+      "panel was drawn from, each signed ruling and its written reasoning, and the outcome. " +
+      "Patron does not pick the panel and does not vote — the block hash is there so you can recompute the draw.",
+    inputSchema: {
+      type: "object",
+      properties: { limit: { type: "integer", description: "How many, newest first (default 20)" } },
+      additionalProperties: false,
+    },
+    run: async ({ limit }) => {
+      const n = Math.min(50, Math.max(1, Number(limit) || 20));
+      const rows = store.listDisputes(n);
+      const arbiters = store.listArbiters(true);
+      return {
+        panelSize: DISPUTE_PANEL_SIZE,
+        enrolledArbiters: arbiters.length,
+        /*
+         * Said plainly rather than left for a caller to infer from a count.
+         * An agent deciding whether to trust this marketplace needs to know
+         * that the arbitration it is relying on cannot currently be seated.
+         */
+        canSeatAPanel: arbiters.length >= DISPUTE_PANEL_SIZE,
+        count: rows.length,
+        disputes: rows.map((d) => ({
+          escrowId: d.escrowId,
+          milestoneIndex: d.milestoneIndex,
+          raisedBy: d.raisedBy,
+          reason: d.reason,
+          status: d.status,
+          outcome: d.outcome,
+          drawnFromBlock: d.seedBlockHash,
+          drawnAtHeight: d.seedBlockHeight,
+          panel: d.panel.map((id) => store.getArbiter(id)?.handle ?? id),
+          rulings: store.votesFor(d.id).map((v) => ({
+            arbiter: store.getArbiter(v.arbiterId)?.handle ?? v.arbiterId,
+            verdict: v.verdict,
+            reasoning: v.reasoning,
+          })),
+        })),
       };
     },
   },
