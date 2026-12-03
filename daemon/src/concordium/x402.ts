@@ -77,8 +77,17 @@ async function server(): Promise<x402HTTPResourceServer> {
       const facilitator = new HTTPFacilitatorClient({
         url: facilitatorUrl,
         createAuthHeaders: async () => {
-          const h = { Authorization: `Bearer ${apiKey}` };
-          /* The same headers for both calls; the facilitator authenticates each. */
+          /*
+           * X-API-Key, not Authorization: Bearer.
+           *
+           * Bearer was the guess and the facilitator answered 401 to every
+           * call including /supported, which surfaced as "no supported payment
+           * kinds loaded from any facilitator" — a message about capability
+           * that was really about credentials. Found by probing /supported
+           * with each header shape in turn rather than reading it off.
+           */
+          const h = { "X-API-Key": apiKey };
+          /* Every call is authenticated, so the same headers go on all of them. */
           return { verify: h, settle: h, supported: h, list: h };
         },
       } as any);
@@ -86,12 +95,22 @@ async function server(): Promise<x402HTTPResourceServer> {
       const resource = new x402ResourceServer(facilitator);
       resource.register(CCD_TESTNET_CAIP2 as any, new ExactConcordiumScheme() as any);
 
+      /*
+       * The payment option nests under `accepts`. The package README shows a
+       * bare { scheme, network, payTo, price } object, which is a
+       * PaymentOption and not a RouteConfig — passing it flat got as far as
+       * initialize() and then died on "Cannot read properties of undefined
+       * (reading 'network')", because the core was looking inside an `accepts`
+       * that was not there.
+       */
       const routes = {
         [`GET ${ROUTE}`]: {
-          scheme: "exact",
-          network: CCD_TESTNET_CAIP2,
-          payTo: PAY_TO,
-          price: { amount: REPORT_PRICE_MICRO_CCD, asset: "CCD" },
+          accepts: {
+            scheme: "exact",
+            network: CCD_TESTNET_CAIP2,
+            payTo: PAY_TO,
+            price: { amount: REPORT_PRICE_MICRO_CCD, asset: "CCD" },
+          },
           description:
             "Patron verification report: whether the holder of an Arc address has proved a Concordium identity, and what was proved.",
           mimeType: "application/json",
@@ -141,34 +160,99 @@ export async function applyPaywall(req: IncomingMessage, res: ServerResponse): P
     return false;
   }
 
+  /*
+   * The core takes an ADAPTER, not loose request fields.
+   *
+   * Passing { method, path, headers, url } type-checked (the cast saw to
+   * that) and then died inside the library on `adapter.getHeader is not a
+   * function` — a 500 on a paywall, which is the worst place to learn that a
+   * cast was hiding a shape mismatch. Node has no adapter in this package, so
+   * this is it: six accessors over IncomingMessage.
+   */
   const url = new URL(req.url ?? "/", `http://${req.headers.host ?? "localhost"}`);
-  const context = {
-    method: (req.method ?? "GET").toUpperCase(),
-    path: url.pathname,
-    headers: req.headers as Record<string, string>,
-    url: url.toString(),
+  const header = (name: string): string | undefined => {
+    const v = req.headers[name.toLowerCase()];
+    return Array.isArray(v) ? v[0] : v;
   };
 
-  const result: any = await http.processHTTPRequest(context as any);
+  const adapter = {
+    getHeader: header,
+    getMethod: () => (req.method ?? "GET").toUpperCase(),
+    getPath: () => url.pathname,
+    getUrl: () => url.toString(),
+    getAcceptHeader: () => header("accept") ?? "",
+    getUserAgent: () => header("user-agent") ?? "",
+    getQueryParams: () => Object.fromEntries(url.searchParams.entries()),
+    getQueryParam: (name: string) => url.searchParams.get(name) ?? undefined,
+  };
 
-  if (result?.type === "payment-required" || result?.status === 402) {
-    const body = result.body ?? result.responseBody ?? result;
-    res.writeHead(402, { "Content-Type": "application/json", ...(result.headers ?? {}) });
-    res.end(JSON.stringify(body));
+  const context = {
+    adapter,
+    path: url.pathname,
+    method: (req.method ?? "GET").toUpperCase(),
+    /*
+     * X-PAYMENT is where the client puts the signed sponsored transaction.
+     * Read explicitly rather than left for the core to find, because the
+     * header name is the one thing that differs between x402 versions and a
+     * silent miss here reads as "unpaid" for a caller who did pay.
+     */
+    paymentHeader: header("x-payment") ?? header("payment"),
+  };
+
+  /*
+   * A ROUTE THAT IS NOT PROTECTED MUST NOT BE SERVED.
+   *
+   * The first version of this guessed at the result shape, did not match any
+   * of its guesses, and fell through to `return true` — so an unpaid request
+   * got a 200 and the full report. A paywall that charges nobody while
+   * looking healthy is worse than no paywall, because nothing complains.
+   *
+   * requiresPayment() is asked FIRST and separately. If the core does not
+   * consider this route protected, that is a configuration fault on our side,
+   * and the honest response is 500 and no data — never "well, nobody owes
+   * anything then".
+   */
+  if (!http.requiresPayment(context as any)) {
+    res.writeHead(500, { "Content-Type": "application/json" });
+    res.end(
+      JSON.stringify({
+        error:
+          "This endpoint is configured to require payment but the x402 router does not recognise it as protected. " +
+          "Refusing to serve it for free. This is a server configuration fault.",
+      }),
+    );
     return false;
   }
 
-  if (result?.type === "error" || (result?.status && result.status >= 400)) {
-    res.writeHead(result.status ?? 400, { "Content-Type": "application/json" });
-    res.end(JSON.stringify(result.body ?? { error: "payment could not be processed" }));
-    return false;
-  }
+  const result = await http.processHTTPRequest(context as any);
 
-  /* Carry the settlement headers onto the success response when present. */
-  if (result?.headers) {
-    for (const [k, v] of Object.entries(result.headers as Record<string, string>)) res.setHeader(k, v);
+  /*
+   * Exhaustive over the three documented cases, with the default denying.
+   * A fourth case added by a future version of the library must break
+   * closed — a new enum member silently becoming "access granted" is how a
+   * dependency upgrade gives away a paid resource.
+   */
+  switch (result.type) {
+    case "payment-verified":
+      return true;
+
+    case "payment-error": {
+      const r = result.response;
+      res.writeHead(r.status ?? 402, { "Content-Type": "application/json", ...(r.headers ?? {}) });
+      res.end(typeof r.body === "string" ? r.body : JSON.stringify(r.body ?? {}));
+      return false;
+    }
+
+    case "no-payment-required":
+    default:
+      res.writeHead(500, { "Content-Type": "application/json" });
+      res.end(
+        JSON.stringify({
+          error: `The x402 router returned "${(result as { type: string }).type}" for a route that must be paid. Refusing to serve it.`,
+        }),
+      );
+      return false;
   }
-  return true;
 }
 
 /** What the endpoint costs, for the discovery text and the MCP tool. */
