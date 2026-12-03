@@ -64,15 +64,21 @@ function node() {
  * transaction they are approving. Reading it from the chain the transaction
  * will land on makes that impossible.
  */
-let schemaB64: string | undefined;
-async function moduleSchema(): Promise<string> {
-  if (schemaB64) return schemaB64;
-  const info = await node().getInstanceInfo(ContractAddress.create(REGISTRY.index, REGISTRY.subindex));
+const schemaCache = new Map<string, string>();
+async function moduleSchemaFor(index: number, subindex: number): Promise<string> {
+  const key = `${index},${subindex}`;
+  const hit = schemaCache.get(key);
+  if (hit) return hit;
+  const info = await node().getInstanceInfo(ContractAddress.create(index, subindex));
   const source = await node().getModuleSource(info.sourceModule);
   const schema = await getEmbeddedModuleSchema(source);
-  schemaB64 = toBase64(new Uint8Array((schema as any).buffer));
-  return schemaB64;
+  const b64 = toBase64(new Uint8Array((schema as any).buffer));
+  schemaCache.set(key, b64);
+  return b64;
 }
+
+/** The CIS-8004 registry's own schema — the common case. */
+const moduleSchema = () => moduleSchemaFor(REGISTRY.index, REGISTRY.subindex);
 
 /**
  * Base64 without Buffer.
@@ -227,9 +233,82 @@ async function main() {
     pinBtn.disabled = false;
   };
 
+  // ── CIS-8: bind the Arc treasury ────────────────────────────────────────
+  const cis8 = el(`<section>
+    <h2>2 · Link the Arc treasury (CIS-8)</h2>
+    <p class="why">
+      The registry's chain list has no Arc, so Patron registered as a native agent even though
+      its escrow, treasury and every payout live there. CIS-8 does not have a picker — it records
+      a binding between a Concordium account and an external key on any chain, proved by a
+      signature from that key.
+      Run <code>npx tsx scripts/link-arc-key.ts</code> in <code>daemon/</code>, then paste
+      <code>scripts/cis8-register-payload.json</code> here.
+    </p>
+    <textarea id="payload" rows="6" placeholder='{"contract_address":{"index":12801,...}, "receive_name":"CIS-8.registerExternalKey", ...}'></textarea>
+    <div class="row"><button id="link">Sign and submit</button></div>
+    <pre id="linkOut" hidden></pre>
+  </section>`);
+  app.append(cis8);
+
+  const linkOut = cis8.querySelector<HTMLPreElement>("#linkOut")!;
+  const linkBtn = cis8.querySelector<HTMLButtonElement>("#link")!;
+  const lsay = (m: string) => {
+    linkOut.hidden = false;
+    linkOut.textContent += (linkOut.textContent ? "\n" : "") + m;
+  };
+
+  linkBtn.onclick = async () => {
+    linkBtn.disabled = true;
+    linkOut.textContent = "";
+    try {
+      const raw = (cis8.querySelector<HTMLTextAreaElement>("#payload")!.value || "").trim();
+      if (!raw) throw new Error("Paste the payload JSON produced by link-arc-key.ts");
+      const built = JSON.parse(raw);
+
+      /*
+       * Check the payload is for the contract we think it is before signing.
+       * A pasted blob is user input, and "sign whatever is in the box" is how
+       * someone ends up approving a call to a contract they never chose.
+       */
+      if (built?.contract_address?.index !== 12801) {
+        throw new Error(`this payload targets contract ${built?.contract_address?.index}, not CIS-8 (12801)`);
+      }
+      if (!String(built?.receive_name ?? "").startsWith("CIS-8.")) {
+        throw new Error(`unexpected entrypoint ${built?.receive_name}`);
+      }
+      lsay(`${built.receive_name} on <${built.contract_address.index},${built.contract_address.subindex}>`);
+
+      const schema = await moduleSchemaFor(built.contract_address.index, built.contract_address.subindex);
+      lsay(`module schema loaded (${schema.length} b64 chars)`);
+
+      const [contractName, entrypoint] = String(built.receive_name).split(".");
+      const txHash = await provider.sendTransaction(
+        AccountAddress.fromBase58(account),
+        AccountTransactionType.Update,
+        {
+          amount: CcdAmount.zero(),
+          address: ContractAddress.create(built.contract_address.index, built.contract_address.subindex),
+          receiveName: ReceiveName.create(
+            ContractName.fromString(contractName!),
+            EntrypointName.fromString(entrypoint!),
+          ),
+          maxContractExecutionEnergy: Energy.create(built.suggested_energy ?? 30000),
+        },
+        built.parameter_json,
+        schema,
+      );
+      lsay(`\nsubmitted: ${txHash}`);
+      lsay(`https://testnet.ccdscan.io/?dcount=1&dentity=transaction&dhash=${txHash}`);
+      lsay("\nOnce finalized, owner_of_key on CIS-8 will resolve the Arc address to this account.");
+    } catch (err: any) {
+      lsay(`\nFAILED: ${err?.message ?? err}`);
+    }
+    linkBtn.disabled = false;
+  };
+
   // ── Live badge check ────────────────────────────────────────────────────
   const check = el(`<section>
-    <h2>2 · Check the badge</h2>
+    <h2>3 · Check the badge</h2>
     <p class="why">The same call a judge, or any counterparty agent, would make.</p>
     <div class="row"><button class="ghost" id="chk">Run check-badge</button></div>
     <pre id="chkOut" hidden></pre>
