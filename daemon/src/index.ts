@@ -21,6 +21,7 @@ import * as secureflow from "./web3/secureflow.js";
 import * as yieldController from "./web3/yield.js";
 import { graphQuery, isGraphConfigured } from "./graph/client.js";
 import { GET_JOB_APPLICATIONS, GET_JOB_BY_ID, type GQLEscrow } from "./graph/queries.js";
+import * as concordium from "./concordium/index.js";
 import * as store from "./store.js";
 import * as workers from "./workers/service.js";
 import * as telegram from "./workers/telegram.js";
@@ -1229,6 +1230,141 @@ const server = http.createServer(async (req, res) => {
     } catch (err) {
       return json(res, 500, { error: clientError(err) });
     }
+  }
+
+  /**
+   * ── Concordium identity ───────────────────────────────────────────────────
+   *
+   * Three calls, in the only order they work in:
+   *
+   *   GET  /api/verify/challenge   mint a single-use, block-anchored challenge
+   *   POST /api/verify/proof       the ZK presentation, verified server-side
+   *   POST /api/verify/account     a signature proving they hold the account
+   *
+   * The challenge is issued HERE and consumed HERE. A client that makes up its
+   * own challenge is a client grading its own homework: the wallet would
+   * happily prove a statement against any 32 bytes, and we would learn only
+   * that the applicant can run a wallet. Minting it server-side is what makes
+   * the proof time-limited and unrepeatable.
+   *
+   * Each call consumes one challenge, so the flow fetches a fresh one per step.
+   */
+  if (req.method === "GET" && url.pathname === "/api/verify/challenge") {
+    try {
+      const issued = await concordium.issueChallenge();
+      return json(res, 200, {
+        challenge: issued.challenge,
+        blockHash: issued.blockHash,
+        blockHeight: issued.blockHeight,
+        expiresAt: issued.expiresAt,
+        /* The wallet needs the statements to build a presentation. */
+        statements: issued.statements,
+        credentialStatement: concordium.buildCredentialStatement(issued.statements),
+        network: concordium.network,
+      });
+    } catch (err) {
+      /*
+       * A node we cannot reach is our outage, not their failure, so this is a
+       * 503 rather than a 400. The distinction reaches the user as "try again"
+       * instead of "you did something wrong".
+       */
+      return json(res, 503, { error: `could not reach the Concordium node: ${clientError(err)}` });
+    }
+  }
+
+  if (req.method === "POST" && url.pathname === "/api/verify/proof") {
+    try {
+      const b = JSON.parse(await readBody(req)) as {
+        workerId?: string;
+        challenge?: string;
+        presentation?: unknown;
+        account?: string;
+        signature?: unknown;
+        badge?: string;
+      };
+      if (!b.workerId || !b.challenge || !b.presentation || !b.account || !b.signature) {
+        return json(res, 400, {
+          error:
+            "workerId, challenge, account, signature and presentation are all required — " +
+            "the signature and the proof must answer the SAME challenge, or they are two facts about two possibly different people",
+        });
+      }
+      const worker = store.getWorker(b.workerId);
+      if (!worker) return json(res, 404, { error: "no such worker" });
+
+      const result = await concordium.verifyIdentity({
+        account: b.account,
+        signature: b.signature as any,
+        presentation: b.presentation as any,
+        challenge: b.challenge,
+      });
+
+      if (result.verdict === "unknown") {
+        /*
+         * 503, and nothing written. "We could not check" must never be
+         * persisted as "checked and failed" — that row would then be read by
+         * the scorer as a finding about this person for as long as it sat
+         * there.
+         */
+        return json(res, 503, { verdict: result.verdict, reasons: result.reasons });
+      }
+      if (result.verdict !== "verified") {
+        return json(res, 400, { verdict: result.verdict, reasons: result.reasons });
+      }
+
+      /*
+       * An optional badge is verified before it is stored, never on the
+       * client's word. An unverifiable badge does not sink the verification —
+       * the identity proof stands on its own — it simply is not recorded.
+       */
+      let badge: string | null = null;
+      const badgeNotes: string[] = [];
+      if (b.badge) {
+        const checked = await concordium.checkBadge(b.badge);
+        if (checked.verdict === "verified") badge = checked.badge;
+        else badgeNotes.push(`badge not recorded: ${checked.reasons.join("; ")}`);
+      }
+
+      store.setWorkerVerification(worker.id, {
+        account: b.account,
+        badge,
+        proved: result.proved,
+      });
+
+      store.recordDecision({
+        id: randomUUID(),
+        taskId: "",
+        type: "application_scored",
+        reasoning:
+          `Concordium identity verified for ${worker.handle}: ${result.proved.join("; ")}. ` +
+          `Challenge anchored at block height ${result.blockHeight}. No personal attribute was revealed or stored.` +
+          (badgeNotes.length > 0 ? ` (${badgeNotes.join("; ")})` : ""),
+        target: worker.walletAddress ?? worker.id,
+        timestamp: Date.now(),
+      });
+
+      return json(res, 200, { verdict: "verified", proved: result.proved, badge, notes: badgeNotes });
+    } catch (err) {
+      return json(res, 500, { error: clientError(err) });
+    }
+  }
+
+  /** What Patron knows about a worker's identity. Read-only, no attributes. */
+  if (req.method === "GET" && url.pathname === "/api/verify/status") {
+    const id = url.searchParams.get("workerId");
+    const address = url.searchParams.get("address");
+    if (!id && !address) return json(res, 400, { error: "workerId or address is required" });
+    const worker = id ? store.getWorker(id) : address ? store.getWorkerByAddress(address) : null;
+    if (!worker) return json(res, 200, { known: false, verified: false });
+    return json(res, 200, {
+      known: true,
+      verified: worker.verifiedAt !== null && worker.concordiumAccount !== null,
+      account: worker.concordiumAccount,
+      badge: worker.concordiumBadge,
+      verifiedAt: worker.verifiedAt,
+      proved: worker.verifiedProved,
+      required: config.requireConcordiumVerification,
+    });
   }
 
   if (req.method === "POST" && url.pathname === "/api/worker/apply") {

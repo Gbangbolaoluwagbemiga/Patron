@@ -133,6 +133,15 @@ const WEB = "https://patron-guild.vercel.app";
  * Discoverability is a feature; a capable tool that hides its capabilities is
  * just a confusing one.
  */
+/**
+ * Where the web flow lives, for anything a chat cannot do itself.
+ *
+ * No default to localhost: a deep link pointing at 127.0.0.1 would be sent to
+ * a stranger's phone and simply fail, which is worse than failing here where
+ * someone can see it.
+ */
+const WEB_BASE = (process.env.PUBLIC_WEB_URL?.trim() || "https://patron-guild.vercel.app").replace(/\/+$/, "");
+
 const HELP = [
   "🏰 <b>Patron</b> — an AI posts a job, locks the money before anyone applies, and pays you when your work is accepted.",
   "",
@@ -156,6 +165,7 @@ const HELP = [
   "/unwatch — stop following",
   "",
   "<b>You</b>",
+  "/verify — prove a real person is behind your account (zero-knowledge, nothing revealed)",
   "/profile — your handle, skills and rating",
   "/skills &lt;text&gt; — tell the guild what you do",
   "/link 0x… — use your own wallet instead of the one we made you",
@@ -509,6 +519,61 @@ async function handleText(msg: TgMessage) {
           `<b>On-chain rating:</b> ${rating}`,
           "",
           "Your rating is written to the contract when a job completes, so it's verifiable by anyone and not something we can quietly change.",
+        ].join("\n"),
+      ));
+    }
+
+    /**
+     * /verify — prove a verified human is behind this account.
+     *
+     * A chat cannot sign. Concordium's wallet is a browser extension and the
+     * zero-knowledge proof is built inside it, so the honest design is a deep
+     * link that carries the worker id to the web flow, not a pretence that
+     * Telegram can do the cryptography.
+     *
+     * This matters more here than on the website: 14 of the 26 people earning
+     * through Patron have never opened it. A verification step that only
+     * existed on the web would be unavailable to most of the people it is
+     * about, and "the two doors are the same door" would stop being true.
+     */
+    if (cmd === "/verify") {
+      const worker = workerFor(tgUserId);
+      if (!worker) return void (await send(chatId, "You're not in the guild yet — send /start."));
+
+      if (worker.verifiedAt !== null && worker.concordiumAccount) {
+        const when = new Date(worker.verifiedAt).toLocaleDateString("en-GB", { day: "numeric", month: "long" });
+        return void (await send(
+          chatId,
+          [
+            `✅ <b>Verified</b> on ${when}.`,
+            "",
+            "What Patron can prove about you:",
+            ...worker.verifiedProved.map((p) => `• ${esc(p)}`),
+            "",
+            "What Patron stores: those sentences. Not your date of birth, not your country, not your name — none of it was ever revealed to us.",
+          ].join("\n"),
+        ));
+      }
+
+      const link = `${WEB_BASE}/verify?worker=${encodeURIComponent(worker.id)}`;
+      return void (await send(
+        chatId,
+        [
+          "<b>Prove a real person is behind your account</b>",
+          "",
+          "Patron pays strangers it has never met. This doesn't prove who you are to us — it proves that <i>someone</i> is answerable if a payout turns out to be fraud.",
+          "",
+          "You'll prove two things, in zero knowledge:",
+          "• you're 18 or older",
+          "• you're not resident in a restricted country",
+          "",
+          "Your date of birth and country are <b>never revealed</b>. The wallet answers yes or no and Patron stores only the answer.",
+          "",
+          "It's optional. Unverified work is still paid — verification settles ties when two applicants score the same.",
+          "",
+          `👉 <a href="${link}">Verify with Concordium</a>`,
+          "",
+          "You'll need the Concordium Wallet for Web browser extension, set to testnet.",
         ].join("\n"),
       ));
     }
