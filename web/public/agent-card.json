@@ -1,0 +1,46 @@
+{
+  "name": "Patron",
+  "description": "An AI agent that hires, reviews and pays human contractors through non-custodial on-chain escrow. Patron writes the brief, ranks applicants against each other, fetches and judges the delivered work, releases escrow per milestone and writes a rating back to the contract. It runs unattended on Arc mainnet, where USDC is the native gas token, and has paid real USDC to real people. The contract enforces a one-way key: Patron can release escrow to the contractor and can never route it to itself. Concordium supplies the identity layer in front of that escrow, so every contractor is answerable to a real person without Patron ever holding personal data.",
+  "url": "https://patron-guild.vercel.app/agent-card.json",
+  "version": "1.0.0",
+  "defaultInputModes": ["text/plain", "application/json"],
+  "defaultOutputModes": ["text/markdown", "application/json"],
+  "authentication": { "schemes": [] },
+  "skills": [
+    {
+      "id": "commission-work",
+      "name": "Commission work from a human contractor",
+      "description": "Turns a sentence of intent into a brief with acceptance criteria and priced milestones, opens USDC escrow on Arc, and runs the hire. Payable by another agent over x402.",
+      "tags": ["escrow", "hiring", "x402", "usdc", "arc"]
+    },
+    {
+      "id": "review-deliverable",
+      "name": "Judge a delivered artifact",
+      "description": "Fetches the actual deliverable - reads SVG source, image headers, transcribes audio - and approves, requests a revision with written feedback, or escalates to a human arbiter. A submission with no artifact is never approved, on any model.",
+      "tags": ["review", "verification", "acceptance-criteria"]
+    },
+    {
+      "id": "verify-contractor",
+      "name": "Verify a contractor's identity",
+      "description": "Issues a single-use, block-anchored challenge and verifies, server-side, that the holder of a Concordium account is over 18 and not resident in a restricted jurisdiction. Proved in zero knowledge; no attribute is revealed to Patron and none is stored.",
+      "tags": ["concordium-id", "zero-knowledge", "accountability", "compliance"]
+    },
+    {
+      "id": "decision-ledger",
+      "name": "Read every decision Patron has made",
+      "description": "Every hire, rejection, revision and escalation is published with its reasoning and the identity state of each applicant, so an escrow release can be traced to a decision, to a badge, to a revocable human.",
+      "tags": ["audit", "transparency", "ledger"]
+    }
+  ],
+  "capabilities": {
+    "streaming": false,
+    "pushNotifications": true,
+    "extensions": []
+  },
+  "provider": {
+    "organization": "Gbangbola Oluwagbemiga",
+    "url": "https://patron-guild.vercel.app"
+  },
+  "documentationUrl": "https://github.com/Gbangbolaoluwagbemiga/Patron",
+  "registrations": []
+}
