@@ -120,9 +120,40 @@ async function main() {
   }
   console.log(`  ok: public key recovers to ${derived}\n`);
 
-  /* Uncompressed, without the 0x04 prefix, as CIS-8 expects it hex-encoded. */
-  const uncompressed = publicKey.slice(2);
-  const publicKeyHex = uncompressed.startsWith("04") ? uncompressed.slice(2) : uncompressed;
+  /*
+   * The FULL 65-byte SEC1 encoding, 0x04 prefix included.
+   *
+   * The first version stripped the 0x04 "this is an uncompressed point" tag,
+   * on the assumption that CIS-8 wanted the bare coordinates. It does not:
+   * `secp256k1-uncompressed` names the SEC1 uncompressed encoding, and 64
+   * bytes is not one. The contract rejected registerExternalKey with -7102,
+   * MalformedExternalKey — "the encoding does not match the declared
+   * key_type" — after the transaction had already been signed and paid for.
+   *
+   * It is checkable for free before spending a signature: ownerOfKey rejects a
+   * malformed key with the same -7102, and answers null for a well-formed one
+   * that simply is not registered. Hence the assertion below.
+   */
+  const publicKeyHex = publicKey.slice(2);
+  if (publicKeyHex.length !== 130 || !publicKeyHex.startsWith("04")) {
+    throw new Error(
+      `expected a 65-byte SEC1 uncompressed key beginning 04, got ${publicKeyHex.length / 2} bytes starting ${publicKeyHex.slice(0, 2)}`,
+    );
+  }
+
+  /*
+   * PRE-FLIGHT. Ask the contract whether it will even parse this key, before
+   * building canonical bytes, spending a Circle signature and asking a human
+   * to approve a transaction. A malformed key rejects with -7102 here just as
+   * it does in registerExternalKey, for free and without a wallet prompt.
+   */
+  const probeOwner = await mcp("owner_of_key", {
+    network: "testnet",
+    external_key: { namespace: ARC_CAIP2, key_type: "secp256k1-uncompressed", public_key_hex: publicKeyHex },
+  }).catch((e) => {
+    throw new Error(`the contract will not parse this key, so registering it would fail the same way: ${e?.message ?? e}`);
+  });
+  console.log(`  ok: contract parses the key (current owner: ${probeOwner === null || probeOwner === "null" ? "none yet" : JSON.stringify(probeOwner).slice(0, 80)})\n`);
 
   // 2. The exact bytes CIS-8 wants signed.
   const canonical = await mcp("build_cis8_canonical_bytes", {
@@ -165,7 +196,7 @@ async function main() {
   writeFileSync(out, JSON.stringify(payload, null, 2) + "\n");
   console.log(`  payload written to ${out}`);
   console.log(`  contract ${JSON.stringify(payload.contract_address)} · ${payload.receive_name}`);
-  console.log(`\n  Next: open http://localhost:5173/sign.html and sign it with ${account}.\n`);
+  console.log(`\n  Next: open the sign page (vite prints the port) and sign it with ${account}.\n`);
 }
 
 main().catch((err) => {
