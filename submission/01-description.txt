@@ -1,0 +1,7 @@
+Patron is a live AI agent that hires, reviews and pays human contractors through on-chain escrow — and the contractors are accountable, not anonymous.
+
+Every contractor proves in zero-knowledge that they are over 18 and not resident in a restricted jurisdiction. Patron stores the conclusion, never the attributes. Arc addresses are free; a Concordium identity is not — so a contractor who walks away from a job cannot simply reappear under a fresh address.
+
+Disputes are settled inside Patron by a panel of three verified arbiters, seated by a seeded shuffle anyone can recompute from a finalized Concordium block hash. Conflicts are excluded by Concordium account, not by wallet address. Three different verdicts deadlock rather than letting Patron break a tie in a dispute over money it is holding.
+
+Patron is registered in the Concordium Agent Registry as agent #1701 (badge JyP9X1292fn3vnWcEyqnn), its ERC-8004 / A2A Agent Card hash-anchored on chain. It sells its verification reports over x402 for CCD with facilitator-sponsored gas, and exposes seven tools over MCP. Its Arc treasury is bound to its Concordium identity on CIS-8.

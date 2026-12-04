@@ -1,0 +1,29 @@
+Identity, as zero-knowledge proofs.
+
+Contractors prove two things before Patron will hire them: that they are over 18, via an AttributeInRange statement on dob, and that they are not resident in a restricted jurisdiction, via AttributeNotInSet on countryOfResidence. Patron verifies the presentation against the credentials on chain and stores only the conclusion — never a date of birth, never a country. Account control and the attribute proof are bound to a single, single-use challenge derived from a recent block hash, which is what makes the pair mean "the holder of this account is a verified adult" rather than two facts that happen to have arrived together.
+
+This is deliberately not unique personhood. Enforcing one-human-one-account would mean collecting PII and becoming a data controller. Patron's claim is narrower and stronger for it: an Arc address is free, a Concordium identity is not, so a contractor who abandons a job cannot simply reappear under a fresh address.
+
+CIS-8004 Agent Registry.
+
+Patron is registered as agent #1701, badge JyP9X1292fn3vnWcEyqnn, owned by 49LjsU3MawMemsQu5BS5oByZzb8GEK7zyQCMefbEsP3XXixQPD. Its Agent Card is simultaneously an ERC-8004 registration file and an A2A v1.0 card; the badge rides in capabilities.extensions, and the SHA-256 of the served bytes is anchored on chain via setAgentURI. When Patron verifies a badge — its own or a counterparty's — it re-fetches the card and re-hashes it rather than trusting the hash the registry reports, and it checks eleven named conditions, not "every field came back true".
+
+CIS-8 external key linking.
+
+The registry's chain list has no entry for Arc, so Patron had to register as a native Concordium agent even though its escrow, treasury and every payout live on Arc. CIS-8 recovers the cross-chain claim, because it has no chain picker: it records a binding between a Concordium account and an external key on any chain, proved by a signature from that key.
+
+The key Patron bound is the Circle MPC wallet that actually pays contractors, not a throwaway EOA made for the demo. Binding a key that does nothing would prove nothing. There is a circularity to break first — CIS-8 wants a secp256k1 public key and an MPC wallet never exposes one — so the wallet signs a throwaway string purely so its public key can be recovered, with a control that the recovered key derives back to the treasury address before anything is bound.
+
+Verify it: owner_of_key on eip155:5042 for that key returns owner 49LjsU3MawMemsQu5BS5oByZzb8GEK7zyQCMefbEsP3XXixQPD, status Active, metadata role=patron-treasury.
+
+x402 with sponsored transactions.
+
+Patron sells the one thing it knows that nobody else does: whether the holder of a given Arc address has proved a Concordium identity, and what they proved. The report costs 0.5 CCD. Concordium's x402 is not EVM's — there is no off-chain TransferWithAuthorization. The buyer builds a V1 sponsored transaction naming the facilitator as sponsor, signs only the sender slot, and never broadcasts; the facilitator adds the sponsor signature, submits, and waits for ConcordiumBFT finality. The buyer therefore needs no CCD for gas at all, which is the property that makes the sale viable: an agent paying a few cents cannot manage a gas balance it has to top up.
+
+Block hashes as a randomness beacon.
+
+Disputes are settled inside Patron, not escalated elsewhere. When a dispute is raised, the panel of three arbiters is seeded from a finalized Concordium block hash taken at that moment, mixed with the escrow and milestone ids, and drawn by a Fisher-Yates shuffle driven by SHA-256. Anyone can recompute the draw and confirm the panel was not chosen. Conflicts are excluded by Concordium account rather than by Arc address, for the same reason the identity gate exists — addresses are free. A majority of the whole panel is required, and three different verdicts deadlock rather than letting Patron break a tie in a dispute over money it is holding.
+
+MCP.
+
+Seven tools at POST /mcp: patron_badge, list_commissions, check_contractor, decision_ledger, commission_work, disputes, patron_treasury. The server moves no money — commission_work returns the price and the x402 endpoint, and the payment happens over x402 where it can be settled and audited.

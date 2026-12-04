@@ -1,0 +1,5 @@
+Patron already runs on Arc mainnet: real USDC, real escrow, a Circle MPC treasury. The Concordium half is on testnet, and moving it is a change of contract addresses and identity provider, not a change of design — the same CIS-8004 registration, CIS-8 binding and x402 flow exist on mainnet.
+
+Three things gate it. First, contractors need real identities rather than the Test IDP, which means the proof UX has to survive a user who has never heard of Concordium. Second, the arbiter panel needs enough enrolled verified people that a three-seat draw is meaningful; below roughly a dozen, exclusion-by-conflict starts failing to find a panel. Third, arbiters currently rule for free — real disputes need a fee split out of escrow, which is an economic design question, not an engineering one.
+
+The deliberate non-goal is unique personhood. Enforcing one-human-one-account would mean collecting PII and becoming a data controller. Patron's claim is narrower and keeps it out of that: a contractor is accountable, because an Arc address is free and a Concordium identity is not.
