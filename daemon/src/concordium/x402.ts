@@ -169,7 +169,17 @@ export async function applyPaywall(req: IncomingMessage, res: ServerResponse): P
    * cast was hiding a shape mismatch. Node has no adapter in this package, so
    * this is it: six accessors over IncomingMessage.
    */
-  const url = new URL(req.url ?? "/", `http://${req.headers.host ?? "localhost"}`);
+  /*
+   * Behind Railway's proxy the daemon only sees the inner hop, so req has no
+   * scheme and the host header is the edge's. Hard-coding http:// made the 402
+   * quote a resource URL of http://…/api/verify/report for an endpoint that is
+   * only reachable over https — a buyer comparing the quoted resource against
+   * the one they requested would see a mismatch. x-forwarded-proto is what the
+   * proxy sets; fall back to http for local runs, where it is correct.
+   */
+  const fwdProto = req.headers["x-forwarded-proto"];
+  const proto = (Array.isArray(fwdProto) ? fwdProto[0] : fwdProto)?.split(",")[0]?.trim() || "http";
+  const url = new URL(req.url ?? "/", `${proto}://${req.headers.host ?? "localhost"}`);
   const header = (name: string): string | undefined => {
     const v = req.headers[name.toLowerCase()];
     return Array.isArray(v) ? v[0] : v;
