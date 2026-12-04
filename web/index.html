@@ -11,7 +11,15 @@
          lightning bolt left over from a starter template, in a brand that is
          gold on dark navy. SVG first for anything current, the 512px avatar as
          the raster fallback and home-screen icon. -->
+    <!-- favicon.ico is here because /favicon.ico is a CONVENTION, not a link:
+         browsers, crawlers and link unfurlers request it whether or not any
+         <link> points at it. On an SPA host every unknown path falls through
+         to index.html, so that request was answering 200 with
+         Content-Type: text/html — an HTML page served as an icon. A real file
+         at that path is the only thing that fixes it, since nothing here can
+         stop a client asking for it. Built from favicon.svg at 16/32/48. -->
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" sizes="16x16 32x32 48x48" href="/favicon.ico" />
     <link rel="icon" type="image/png" sizes="512x512" href="/patron-avatar.png" />
     <link rel="apple-touch-icon" href="/patron-avatar.png" />
     <meta name="theme-color" content="#0C1320" />
