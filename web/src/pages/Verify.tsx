@@ -102,6 +102,30 @@ export default function Verify() {
     void loadStatus();
   }, [loadStatus]);
 
+  /*
+   * A worker id the daemon has never heard of is worse than none at all.
+   *
+   * It comes from localStorage, so it outlives the database that issued it: a
+   * run against a local daemon, or a deploy whose volume was replaced, leaves
+   * an id here that resolves to nobody. The page then showed the full Verify
+   * button, took the user through connecting a wallet, building a ZK proof and
+   * signing a challenge, and only at the final POST surfaced the daemon's raw
+   * "no such worker" — with no hint that the remedy is to join first.
+   *
+   * The status response has said `known: false` the whole time; the page was
+   * reading only `verified`. So: believe it, and drop the dead id rather than
+   * leaving it to fail the same way on the next visit.
+   */
+  const unknownWorker = !!workerId && status !== null && status.known === false;
+  useEffect(() => {
+    if (!unknownWorker) return;
+    try {
+      window.localStorage.removeItem("patron.worker.id");
+    } catch {
+      /* Private mode. The branch below still renders; only the cleanup is lost. */
+    }
+  }, [unknownWorker]);
+
   async function run() {
     setError(null);
     if (!wallet) return;
@@ -162,15 +186,20 @@ export default function Verify() {
 
   const busy = phase === "connecting" || phase === "proving" || phase === "submitting";
 
-  if (!workerId) {
+  if (!workerId || unknownWorker) {
     return (
       <div className="page vfy">
         <div className="page-header">
-          <h1>Verify your identity</h1>
+          <h1>Join before you prove</h1>
         </div>
         <p className="page-sub">
-          This link needs to know who you are. Open it from <a href="/work">Get Hired</a> after joining, or use the
-          link the Telegram bot sends with <code>/verify</code>.
+          {unknownWorker
+            ? "This browser was carrying a worker id that Patron does not recognise — most likely from a different " +
+              "Patron instance. It has been cleared."
+            : "This page needs to know who you are."}{" "}
+          Verification attaches a Concordium identity to a worker, so there has to be a worker first. Join from{" "}
+          <a href="/work">Get Hired</a>, then come back — or use the link the Telegram bot sends with{" "}
+          <code>/verify</code>.
         </p>
       </div>
     );
