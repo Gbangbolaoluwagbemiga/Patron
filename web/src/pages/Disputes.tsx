@@ -61,6 +61,7 @@ export default function Disputes() {
   const [disputes, setDisputes] = useState<Dispute[] | null>(null);
   const [me, setMe] = useState<Me | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [inviteCode, setInviteCode] = useState("");
 
   const workerId = window.localStorage.getItem("patron.worker.id") ?? "";
 
@@ -90,7 +91,7 @@ export default function Disputes() {
       const res = await fetch(`${DAEMON_URL}/api/arbiter/enrol`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ workerId }),
+        body: JSON.stringify({ workerId, inviteCode: inviteCode.trim() }),
       });
       const body = await res.json();
       if (!res.ok) throw new Error(body.error ?? "Could not enrol.");
@@ -114,6 +115,12 @@ export default function Disputes() {
         <strong>Patron does not pick the panel.</strong> The draw is seeded by a finalized Concordium block hash
         taken the moment the dispute is raised — recorded below, so anyone can recompute it. Patron also does not
         vote, and will not break a deadlock in a dispute over money it is holding.
+        <br />
+        <br />
+        <strong>It does, for now, pick who is eligible.</strong> While the pool is barely larger than a panel,
+        enrolling would not be applying for a chance to serve — it would be taking a guaranteed seat. So arbiters
+        are invited until the pool is several times the size of a panel. That is a launch-phase limit, not a
+        property of the design, and it is the one place Patron holds power over this process.
       </div>
 
       {me?.known && !me.enrolled && (
@@ -125,9 +132,21 @@ export default function Disputes() {
               : "An anonymous arbiter is the problem this panel exists to solve. Prove a Concordium identity first and you can be drawn."}
           </p>
           {me.eligible ? (
-            <button className="dsp-btn" onClick={enrol}>
-              Enrol as an arbiter
-            </button>
+            <>
+              <label className="dsp-invite">
+                <span>Invite code</span>
+                <input
+                  value={inviteCode}
+                  onChange={(e) => setInviteCode(e.target.value)}
+                  placeholder="paste the code you were sent"
+                  spellCheck={false}
+                  autoComplete="off"
+                />
+              </label>
+              <button className="dsp-btn" onClick={enrol} disabled={!inviteCode.trim()}>
+                Enrol as an arbiter
+              </button>
+            </>
           ) : (
             <a className="dsp-btn" href="/verify">
               Verify your identity
@@ -157,6 +176,14 @@ export default function Disputes() {
         .dsp-enrol { margin-top: 26px; }
         .dsp-enrol h2 { font-family: var(--serif); font-size: 18px; margin: 0 0 8px; }
         .dsp-enrol p { color: var(--muted); margin: 0 0 16px; max-width: 62ch; font-size: 14.5px; }
+        .dsp-invite { display: block; margin: 0 0 14px; max-width: 420px; }
+        .dsp-invite span { display: block; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
+        .dsp-invite input {
+          width: 100%; font: inherit; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px;
+          padding: 9px 12px; border-radius: 8px; border: 1px solid var(--line);
+          background: rgba(0,0,0,.25); color: var(--fg);
+        }
+        .dsp-btn[disabled] { opacity: .45; cursor: not-allowed; }
         .dsp-btn {
           display: inline-block; font: inherit; font-weight: 600; font-size: 14px; padding: 10px 20px;
           border-radius: 999px; cursor: pointer; text-decoration: none;

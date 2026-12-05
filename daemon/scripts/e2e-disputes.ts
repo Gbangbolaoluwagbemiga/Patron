@@ -36,8 +36,11 @@ function fakePool(n: number): ArbiterRow[] {
   return Array.from({ length: n }, (_, i) => ({
     id: `arb-${i}`,
     handle: `Arbiter${i}`,
+    kind: "human" as const,
     workerId: null,
     concordiumAccount: `acct-${i}`,
+    signingAccount: `acct-${i}`,
+    badge: null,
     proved: ["is 18 or older"],
     active: true,
     createdAt: 0,

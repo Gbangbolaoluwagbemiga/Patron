@@ -11,7 +11,7 @@
 //   GET  /events              SSE stream of live AgentEvents
 
 import http from "node:http";
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { createPublicClient, http as viemHttp, formatEther, verifyMessage } from "viem";
 import { config, arcTestnet, rpcUrl, explorerAddress } from "./config.js";
 import { AgentClient, type AgentEvent } from "./agent/AgentClient.js";
@@ -1269,14 +1269,92 @@ const server = http.createServer(async (req, res) => {
    */
   if (req.method === "POST" && url.pathname === "/api/arbiter/enrol") {
     try {
-      const b = JSON.parse(await readBody(req)) as { workerId?: string };
+      const b = JSON.parse(await readBody(req)) as { workerId?: string; inviteCode?: string };
       if (!b.workerId) return json(res, 400, { error: "workerId is required" });
-      const a = disputes.enrolArbiter(b.workerId);
-      return json(res, 200, { id: a.id, handle: a.handle, account: a.concordiumAccount, proved: a.proved });
+      const a = disputes.enrolArbiter(b.workerId, b.inviteCode);
+      return json(res, 200, { id: a.id, handle: a.handle, kind: a.kind, account: a.concordiumAccount, proved: a.proved });
     } catch (err) {
       /* "verify first" is the caller's to fix, not a server fault. */
       return json(res, 400, { error: clientError(err) });
     }
+  }
+
+  /**
+   * Enrol an agent. The seat is recorded against the badge OWNER, so an agent
+   * sits on behalf of somebody who can be found.
+   */
+  if (req.method === "POST" && url.pathname === "/api/arbiter/enrol-agent") {
+    try {
+      const b = JSON.parse(await readBody(req)) as { badge?: string; handle?: string; inviteCode?: string };
+      if (!b.badge) return json(res, 400, { error: "badge is required" });
+      const a = await disputes.enrolAgentArbiter({ badge: b.badge, handle: b.handle, inviteCode: b.inviteCode });
+      return json(res, 200, {
+        id: a.id,
+        handle: a.handle,
+        kind: a.kind,
+        badge: a.badge,
+        answerableTo: a.concordiumAccount,
+        proved: a.proved,
+      });
+    } catch (err) {
+      return json(res, 400, { error: clientError(err) });
+    }
+  }
+
+  /**
+   * Mint invite codes. Admin only.
+   *
+   * Gated on PATRON_ADMIN_TOKEN compared with timingSafeEqual, and refused
+   * outright when that variable is unset — an admin endpoint that defaults to
+   * open because nobody configured it is how the invite gate becomes
+   * decoration. The codes are the only thing standing between a stranger and
+   * a vote on other people's money.
+   */
+  if (req.method === "POST" && url.pathname === "/api/admin/invites") {
+    const expected = process.env.PATRON_ADMIN_TOKEN?.trim();
+    if (!expected) {
+      return json(res, 503, {
+        error: "PATRON_ADMIN_TOKEN is not set on this daemon, so invites cannot be minted.",
+      });
+    }
+    const given = (req.headers["x-admin-token"] as string | undefined)?.trim() ?? "";
+    const a = Buffer.from(given);
+    const b2 = Buffer.from(expected);
+    if (a.length !== b2.length || !timingSafeEqual(a, b2)) {
+      return json(res, 401, { error: "unauthorised" });
+    }
+    try {
+      const body = JSON.parse(await readBody(req)) as { count?: number; note?: string };
+      const count = Math.min(Math.max(Number(body.count ?? 1), 1), 25);
+      const codes: string[] = [];
+      for (let i = 0; i < count; i++) {
+        /* 160 bits, base32-ish. Long enough that guessing is not a strategy. */
+        const code = randomBytes(20).toString("base64url");
+        store.mintInvite(code, body.note ?? null);
+        codes.push(code);
+      }
+      return json(res, 200, { minted: codes.length, codes });
+    } catch (err) {
+      return json(res, 400, { error: clientError(err) });
+    }
+  }
+
+  if (req.method === "GET" && url.pathname === "/api/admin/invites") {
+    const expected = process.env.PATRON_ADMIN_TOKEN?.trim();
+    if (!expected) return json(res, 503, { error: "PATRON_ADMIN_TOKEN is not set on this daemon." });
+    const given = (req.headers["x-admin-token"] as string | undefined)?.trim() ?? "";
+    const a = Buffer.from(given);
+    const b2 = Buffer.from(expected);
+    if (a.length !== b2.length || !timingSafeEqual(a, b2)) return json(res, 401, { error: "unauthorised" });
+    return json(res, 200, {
+      invites: store.listInvites().map((i) => ({
+        code: i.code,
+        note: i.note,
+        used: i.usedAt !== null,
+        usedByAccount: i.usedByAccount,
+        createdAt: new Date(i.createdAt).toISOString(),
+      })),
+    });
   }
 
   if (req.method === "GET" && url.pathname === "/api/arbiters") {

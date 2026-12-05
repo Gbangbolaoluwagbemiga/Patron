@@ -39,15 +39,50 @@ function isVerdict(v: unknown): v is Verdict {
 // ── Arbiters ────────────────────────────────────────────────────────────────
 
 /**
- * Enrol an arbiter.
+ * The invite gate.
  *
- * The only way in is a completed Concordium proof, and the enrolment reuses
- * the verification already on the worker row rather than taking a second one.
- * There is no admin flag, no allow-list and no way for Patron to appoint
- * someone — which matters, because a marketplace that can appoint its own
- * judges has not separated anything.
+ * Enrolment was open to anyone holding a proved identity, and the reasoning
+ * was good: a marketplace that can appoint its own judges has separated
+ * nothing. It is still good — at scale. At this size it is wrong, because a
+ * panel of three drawn from a pool of three means enrolling is not applying
+ * for a chance to serve, it is taking a guaranteed vote on money that belongs
+ * to other people.
+ *
+ * So the pool is invited while it is small. Say plainly what that costs:
+ * Patron still does not pick the panel, but it does now pick who is eligible,
+ * and that is most of the power. The honest framing is a launch-phase
+ * restriction to be lifted once the pool is several times the panel, not a
+ * property of the design.
+ *
+ * Re-enrolling does NOT need a code. A code buys a seat for an account; once
+ * that account holds one, spending another to re-activate the same seat would
+ * punish someone for stepping away and coming back.
  */
-export function enrolArbiter(workerId: string): store.ArbiterRow {
+function admitByInvite(account: string, code: string | undefined, already: store.ArbiterRow | null): void {
+  if (already) return;
+  if (!code?.trim()) {
+    throw new UserFacingError(
+      "Arbiter enrolment is invite-only for now. The panel is small enough that a new arbiter is " +
+        "guaranteed a seat, so the pool is invited until it is several times the size of a panel.",
+    );
+  }
+  if (!store.consumeInvite(code.trim(), account)) {
+    /*
+     * One message for "no such code" and "already used". Distinguishing them
+     * turns this endpoint into an oracle that confirms which codes are real.
+     */
+    throw new UserFacingError("That invite code is not valid, or has already been used.");
+  }
+}
+
+/**
+ * Enrol a person.
+ *
+ * The identity comes from the verification already on the worker row rather
+ * than being taken a second time, so the thing that admits them is the same
+ * proof the rest of Patron reads.
+ */
+export function enrolArbiter(workerId: string, inviteCode?: string): store.ArbiterRow {
   const worker = store.getWorker(workerId);
   if (!worker) throw new UserFacingError("no such worker");
   if (worker.verifiedAt === null || !worker.concordiumAccount) {
@@ -57,13 +92,116 @@ export function enrolArbiter(workerId: string): store.ArbiterRow {
     );
   }
 
+  /* Same rule as for agents: whoever holds the money does not get a vote. */
+  const patronAccount = process.env.CONCORDIUM_ACCOUNT?.trim();
+  if (patronAccount && worker.concordiumAccount === patronAccount) {
+    throw new UserFacingError(
+      "That is Patron's own Concordium account. Patron holds the escrowed money and cannot sit on a panel " +
+        "deciding where it goes.",
+    );
+  }
+
   const existing = store.arbiterByAccount(worker.concordiumAccount);
+  admitByInvite(worker.concordiumAccount, inviteCode, existing);
+
   return store.upsertArbiter({
     id: existing?.id ?? randomUUID(),
     handle: worker.handle,
+    kind: "human",
     workerId: worker.id,
     concordiumAccount: worker.concordiumAccount,
+    signingAccount: worker.concordiumAccount,
     proved: worker.verifiedProved,
+  });
+}
+
+/**
+ * Enrol an agent.
+ *
+ * An agent can be identified — it holds a Concordium account and a CIS-8004
+ * badge — and it can sign a ruling exactly as a person does. What it cannot
+ * be is answerable. So the seat is recorded against the BADGE OWNER, and the
+ * agent only holds the pen:
+ *
+ *   signingAccount     the agent's own account, so it can rule autonomously
+ *   concordiumAccount  the badge owner, who is answerable for the ruling
+ *
+ * The owner goes in the column the unique index is already on, which is the
+ * entire safeguard. One person running three agents collapses to one row and
+ * therefore one seat; a person who also sits in their own name does not get a
+ * second seat either. Conflict exclusion compares that same column and needs
+ * no change — an agent is excluded from a dispute involving its owner.
+ *
+ * The badge is verified against the registry here, never taken on the
+ * caller's word; an unverifiable badge is simply not an arbiter.
+ */
+export async function enrolAgentArbiter(input: {
+  badge: string;
+  handle?: string;
+  inviteCode?: string;
+}): Promise<store.ArbiterRow> {
+  const badge = input.badge?.trim();
+  if (!badge) throw new UserFacingError("A badge is required to enrol an agent.");
+
+  const checked = await concordium.checkBadge(badge);
+  if (checked.verdict === "unknown") {
+    throw new UserFacingError(
+      `Could not reach the Concordium Agent Registry to check that badge: ${checked.reasons.join("; ")}. ` +
+        "Nothing was enrolled — an unchecked badge must not become a seat.",
+    );
+  }
+  if (checked.verdict !== "verified") {
+    throw new UserFacingError(`That badge does not verify: ${checked.reasons.join("; ")}`);
+  }
+  const owner = checked.ownerAccount;
+  if (!owner) {
+    throw new UserFacingError(
+      "That badge verifies but names no owner account, so there is nobody answerable behind the agent.",
+    );
+  }
+
+  /*
+   * Patron may not sit on its own panels.
+   *
+   * Patron holds the escrowed money, and everything else in this layer rests
+   * on the agent holding the money not being the one who decides who was
+   * right. A badge is no exemption: Patron's own badge verifies as well as
+   * anyone's, which is exactly why this has to be refused explicitly rather
+   * than left to good intentions.
+   *
+   * Checked on BOTH the badge and the owning account. The badge alone would
+   * be evaded by registering a second agent under the same account; the
+   * account alone would miss a future badge held elsewhere.
+   */
+  const patronBadge = process.env.CONCORDIUM_BADGE?.trim();
+  const patronAccount = process.env.CONCORDIUM_ACCOUNT?.trim();
+  if ((patronBadge && badge === patronBadge) || (patronAccount && owner === patronAccount)) {
+    throw new UserFacingError(
+      "Patron cannot be an arbiter. It holds the escrowed money, and the whole point of this panel is " +
+        "that the party holding the money does not decide who was right.",
+    );
+  }
+
+  const existing = store.arbiterByAccount(owner);
+  admitByInvite(owner, input.inviteCode, existing);
+
+  /*
+   * The agent signs with its own account. For a CIS-8004 agent that is the
+   * badge owner's account — the registry records no separate operating key —
+   * so today these coincide. They are stored separately anyway, because the
+   * day an agent gets its own key the conflict rule must keep pointing at the
+   * owner, and a schema that conflated them would quietly start excluding the
+   * wrong party.
+   */
+  return store.upsertArbiter({
+    id: existing?.id ?? randomUUID(),
+    handle: input.handle?.trim() || `agent:${badge}`,
+    kind: "agent",
+    workerId: null,
+    concordiumAccount: owner,
+    signingAccount: owner,
+    badge,
+    proved: [`is a CIS-8004 agent carrying a Verified by Concordium badge (${badge})`, `is answerable to ${owner}`],
   });
 }
 
@@ -177,8 +315,18 @@ export async function castVote(input: VoteInput): Promise<VoteResult> {
   }
 
   const message = voteMessage(dispute.id, input.verdict, input.challenge);
+  /*
+   * Checked against the SIGNING account, which is who holds the pen — for an
+   * agent, the agent itself. Accountability still points at
+   * arbiter.concordiumAccount, the badge owner, and that is what conflict
+   * exclusion and the public record use. Verifying against the answerable
+   * account instead would demand the owner's signature for every ruling,
+   * which defeats the point of an agent sitting at all; verifying against the
+   * signer while recording the owner is what makes an autonomous ruling still
+   * attributable to a person.
+   */
   const check = await concordium.verifySignedChallenge(
-    arbiter.concordiumAccount,
+    arbiter.signingAccount,
     input.signature as any,
     input.challenge,
   );
@@ -188,7 +336,7 @@ export async function castVote(input: VoteInput): Promise<VoteResult> {
     throw new UserFacingError(`Could not reach Concordium to check the signature: ${check.reasons.join("; ")}`);
   }
   if (check.verdict !== "verified") {
-    throw new UserFacingError(`Signature did not verify against ${arbiter.concordiumAccount}: ${check.reasons.join("; ")}`);
+    throw new UserFacingError(`Signature did not verify against ${arbiter.signingAccount}: ${check.reasons.join("; ")}`);
   }
 
   store.insertVote({

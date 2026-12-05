@@ -283,9 +283,54 @@ function addWorkerIdentityColumns(): void {
   if (added > 0) console.log(`[store] added ${added} Concordium identity column(s) to workers`);
 }
 
+/**
+ * Agents may hold a seat — but the seat belongs to the human behind them.
+ *
+ * An agent can hold a Concordium account and a CIS-8004 badge, so it can be
+ * identified and can sign a ruling exactly as a person does. What it cannot do
+ * is be answerable: the answerable party is whoever owns the badge. So an
+ * agent arbiter stores TWO accounts, and they do different jobs.
+ *
+ *   signing_account     — whose signature authenticates a vote. The agent's
+ *                         own account, so it can rule autonomously.
+ *   concordium_account  — who is answerable, and the key the unique index is
+ *                         already on. For an agent this is the BADGE OWNER.
+ *
+ * Putting the owner in the existing unique column is the whole safeguard. One
+ * person running three agents collapses to one row and therefore one seat, and
+ * conflict exclusion — which already compares concordium_account — keeps
+ * working unchanged. A human who also runs an agent does not get two seats
+ * either, which is the correct answer and falls out for free.
+ */
+function addArbiterKindColumns() {
+  const cols = db.prepare(`PRAGMA table_info(arbiters)`).all() as { name: string }[];
+  const have = new Set(cols.map((c) => c.name));
+  const wanted: [string, string][] = [
+    ["kind", "TEXT NOT NULL DEFAULT 'human'"],
+    ["badge", "TEXT"],
+    ["signing_account", "TEXT"],
+  ];
+  let added = 0;
+  for (const [name, type] of wanted) {
+    if (have.has(name)) continue;
+    db.exec(`ALTER TABLE arbiters ADD COLUMN ${name} ${type}`);
+    added++;
+  }
+  if (added > 0) {
+    /* Existing rows are humans, who sign with the account they proved. */
+    db.exec(`UPDATE arbiters SET signing_account = concordium_account WHERE signing_account IS NULL`);
+    console.log(`[store] added ${added} arbiter kind column(s)`);
+  }
+}
+
 addChainIdColumn();
 addLedgerChainId();
 addWorkerIdentityColumns();
+/* addArbiterKindColumns() is NOT called here: the arbiters table it alters is
+   created further down this file. On an existing database the table happens to
+   be there already and the call appears to work; on a FRESH one it throws
+   "no such table: arbiters" before the daemon can serve a request. It is
+   called immediately after the CREATE TABLE instead. */
 
 /**
  * ── Disputes, judged by people who can be found ─────────────────────────────
@@ -311,6 +356,29 @@ db.exec(`
     created_at INTEGER NOT NULL
   );
   CREATE UNIQUE INDEX IF NOT EXISTS arbiters_account ON arbiters (concordium_account);
+
+  /*
+   * Invites.
+   *
+   * Enrolment used to be open to anyone holding a proved identity, on the
+   * argument that a marketplace able to appoint its own judges has separated
+   * nothing. That argument is sound at scale and wrong at this size: with a
+   * panel of three and a pool of three, enrolling GUARANTEES a seat, so an
+   * open door is an open door to a vote on other people's money.
+   *
+   * So the pool is invited while it is small. This is a weaker claim than the
+   * one the code made before, and the UI has to say so: Patron still does not
+   * pick the panel, but it does, for now, pick who is eligible. A code is
+   * single-use and is burned against the account that redeemed it, so one
+   * code cannot seat two arbiters.
+   */
+  CREATE TABLE IF NOT EXISTS arbiter_invites (
+    code TEXT PRIMARY KEY,
+    note TEXT,
+    created_at INTEGER NOT NULL,
+    used_at INTEGER,
+    used_by_account TEXT
+  );
 
   CREATE TABLE IF NOT EXISTS disputes (
     id TEXT PRIMARY KEY,
@@ -353,6 +421,9 @@ function repairOnce(name: string, run: () => void): void {
   run();
   db.prepare(`INSERT INTO applied_repairs (name, applied_at) VALUES (?, ?)`).run(name, Date.now());
 }
+
+/* Now that `arbiters` exists. See the note beside the other migrations. */
+addArbiterKindColumns();
 
 // ── Repair of rows written by three now-fixed bugs ──────────────────────────
 // Both fixes above stop BAD rows being written from here on, but a database
@@ -995,11 +1066,19 @@ export function watchedBy(channel: string, channelRef: string): string[] {
 
 // ── Arbiters and disputes ───────────────────────────────────────────────────
 
+export type ArbiterKind = "human" | "agent";
+
 export interface ArbiterRow {
   id: string;
   handle: string;
+  kind: ArbiterKind;
   workerId: string | null;
+  /** Who is ANSWERABLE. For an agent, the owner of its badge. Unique. */
   concordiumAccount: string;
+  /** Whose signature authenticates a vote. For an agent, the agent itself. */
+  signingAccount: string;
+  /** CIS-8004 badge, for an agent. Null for a person. */
+  badge: string | null;
   proved: string[];
   active: boolean;
   createdAt: number;
@@ -1016,8 +1095,14 @@ function toArbiter(r: any): ArbiterRow {
   return {
     id: r.id,
     handle: r.handle,
+    kind: r.kind === "agent" ? "agent" : "human",
     workerId: r.worker_id ?? null,
     concordiumAccount: r.concordium_account,
+    /* Rows written before agents existed have no signing_account; for a
+       person it is the account they proved, which is what the migration
+       backfilled and what this falls back to. */
+    signingAccount: r.signing_account ?? r.concordium_account,
+    badge: r.badge ?? null,
     proved,
     active: r.active === 1,
     createdAt: r.created_at,
@@ -1027,8 +1112,11 @@ function toArbiter(r: any): ArbiterRow {
 export function upsertArbiter(a: {
   id: string;
   handle: string;
+  kind?: ArbiterKind;
   workerId?: string | null;
   concordiumAccount: string;
+  signingAccount?: string;
+  badge?: string | null;
   proved: string[];
 }): ArbiterRow {
   /*
@@ -1038,11 +1126,85 @@ export function upsertArbiter(a: {
    * "a second seat on the panel".
    */
   db.prepare(
-    `INSERT INTO arbiters (id, handle, worker_id, concordium_account, proved, active, created_at)
-     VALUES (?, ?, ?, ?, ?, 1, ?)
-     ON CONFLICT(concordium_account) DO UPDATE SET handle = excluded.handle, proved = excluded.proved, active = 1`,
-  ).run(a.id, a.handle, a.workerId ?? null, a.concordiumAccount, JSON.stringify(a.proved), Date.now());
+    `INSERT INTO arbiters (id, handle, kind, worker_id, concordium_account, signing_account, badge, proved, active, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?)
+     ON CONFLICT(concordium_account) DO UPDATE SET
+       handle = excluded.handle,
+       kind = excluded.kind,
+       signing_account = excluded.signing_account,
+       badge = excluded.badge,
+       proved = excluded.proved,
+       active = 1`,
+  ).run(
+    a.id,
+    a.handle,
+    a.kind ?? "human",
+    a.workerId ?? null,
+    a.concordiumAccount,
+    a.signingAccount ?? a.concordiumAccount,
+    a.badge ?? null,
+    JSON.stringify(a.proved),
+    Date.now(),
+  );
   return arbiterByAccount(a.concordiumAccount)!;
+}
+
+// ── Invites ─────────────────────────────────────────────────────────────────
+
+export interface InviteRow {
+  code: string;
+  note: string | null;
+  createdAt: number;
+  usedAt: number | null;
+  usedByAccount: string | null;
+}
+
+function toInvite(r: any): InviteRow {
+  return {
+    code: r.code,
+    note: r.note ?? null,
+    createdAt: r.created_at,
+    usedAt: r.used_at ?? null,
+    usedByAccount: r.used_by_account ?? null,
+  };
+}
+
+export function mintInvite(code: string, note?: string | null): InviteRow {
+  db.prepare(`INSERT INTO arbiter_invites (code, note, created_at) VALUES (?, ?, ?)`).run(
+    code,
+    note ?? null,
+    Date.now(),
+  );
+  return getInvite(code)!;
+}
+
+export function getInvite(code: string): InviteRow | null {
+  const r = db.prepare(`SELECT * FROM arbiter_invites WHERE code = ?`).get(code) as any;
+  return r ? toInvite(r) : null;
+}
+
+/**
+ * Burn a code, atomically.
+ *
+ * The UPDATE carries `used_at IS NULL` in its WHERE rather than reading the
+ * row first and writing after. Two enrolments racing the same code would both
+ * pass a read-then-write check and both get a seat; here exactly one UPDATE
+ * reports a change, and the loser is told the code is spent.
+ *
+ * Returns false when the code does not exist or was already redeemed. The
+ * caller must not distinguish the two to the user — that difference tells a
+ * stranger which codes are real.
+ */
+export function consumeInvite(code: string, account: string): boolean {
+  const r = db
+    .prepare(`UPDATE arbiter_invites SET used_at = ?, used_by_account = ? WHERE code = ? AND used_at IS NULL`)
+    .run(Date.now(), account, code);
+  return r.changes === 1;
+}
+
+export function listInvites(): InviteRow[] {
+  const rows = db.prepare(`SELECT * FROM arbiter_invites ORDER BY created_at DESC`).all() as any[];
+  return rows.map(toInvite);
 }
 
 export function arbiterByAccount(account: string): ArbiterRow | null {
