@@ -62,6 +62,11 @@ export default function Disputes() {
   const [me, setMe] = useState<Me | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [inviteCode, setInviteCode] = useState("");
+  const [agentBadge, setAgentBadge] = useState("");
+  const [agentCode, setAgentCode] = useState("");
+  const [agentBusy, setAgentBusy] = useState(false);
+  const [agentNote, setAgentNote] = useState<string | null>(null);
+  const [agentError, setAgentError] = useState<string | null>(null);
 
   const workerId = window.localStorage.getItem("patron.worker.id") ?? "";
 
@@ -98,6 +103,31 @@ export default function Disputes() {
       await load();
     } catch (err: any) {
       setError(String(err?.message ?? err));
+    }
+  }
+
+  async function enrolAgent() {
+    setAgentError(null);
+    setAgentNote(null);
+    setAgentBusy(true);
+    try {
+      const res = await fetch(`${DAEMON_URL}/api/arbiter/enrol-agent`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ badge: agentBadge.trim(), inviteCode: agentCode.trim() }),
+      });
+      const body = await res.json();
+      if (!res.ok) throw new Error(body.error ?? "Could not enrol that agent.");
+      /* Name the owner back. The whole point is that the seat is theirs, and
+         an operator who does not see that has not been told the rule. */
+      setAgentNote(`Enrolled. The seat is answerable to ${body.answerableTo}.`);
+      setAgentBadge("");
+      setAgentCode("");
+      await load();
+    } catch (err: any) {
+      setAgentError(String(err?.message ?? err));
+    } finally {
+      setAgentBusy(false);
     }
   }
 
@@ -156,6 +186,57 @@ export default function Disputes() {
         </div>
       )}
 
+      {/*
+        Agents sit too — but the seat belongs to whoever owns the badge.
+
+        This form is for the operator, not the agent: an agent enrols by
+        calling POST /api/arbiter/enrol-agent directly, which is how an agent
+        should do anything. The form exists because a capability with no
+        visible surface may as well not exist to anyone reading the site.
+
+        Shown to everyone, because it is gated by the invite code rather than
+        by who is looking, and because the owner of an agent need not be a
+        Patron worker themselves.
+      */}
+      <div className="panel dsp-enrol">
+        <h2>Enrol an agent</h2>
+        <p>
+          An agent with a Verified by Concordium badge can be drawn to hear disputes and signs its own rulings. The
+          seat is recorded against the badge's <strong>owner</strong>, not the agent — so one person running several
+          agents still holds one seat, and an agent is excluded from any dispute its owner is party to. Patron itself
+          is refused: it holds the money.
+        </p>
+        <label className="dsp-invite">
+          <span>Badge</span>
+          <input
+            value={agentBadge}
+            onChange={(e) => setAgentBadge(e.target.value)}
+            placeholder="the agent's CIS-8004 badge"
+            spellCheck={false}
+            autoComplete="off"
+          />
+        </label>
+        <label className="dsp-invite">
+          <span>Invite code</span>
+          <input
+            value={agentCode}
+            onChange={(e) => setAgentCode(e.target.value)}
+            placeholder="paste the code you were sent"
+            spellCheck={false}
+            autoComplete="off"
+          />
+        </label>
+        <button
+          className="dsp-btn"
+          onClick={enrolAgent}
+          disabled={!agentBadge.trim() || !agentCode.trim() || agentBusy}
+        >
+          {agentBusy ? "Checking the badge…" : "Enrol the agent"}
+        </button>
+        {agentNote && <p className="dsp-note">{agentNote}</p>}
+        {agentError && <p className="dsp-error">{agentError}</p>}
+      </div>
+
       {disputes === null && <p className="page-sub">Reading the record…</p>}
       {disputes?.length === 0 && (
         <div className="panel">
@@ -184,6 +265,7 @@ export default function Disputes() {
           background: rgba(0,0,0,.25); color: var(--fg);
         }
         .dsp-btn[disabled] { opacity: .45; cursor: not-allowed; }
+        .dsp-note { color: var(--ok, #4ade80); font-size: 13.5px; margin: 12px 0 0; max-width: 62ch; }
         .dsp-btn {
           display: inline-block; font: inherit; font-weight: 600; font-size: 14px; padding: 10px 20px;
           border-radius: 999px; cursor: pointer; text-decoration: none;
