@@ -154,6 +154,61 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS workers_address ON workers (wallet_address);
 `);
 
+/**
+ * One handle, one worker.
+ *
+ * Handles were never unique and were never looked up, so nobody could enter
+ * someone else's account by typing their name — the session key is a UUID.
+ * But two workers called "cdev" in a public decision ledger is unreadable,
+ * and a name that carries a reputation is worth squatting.
+ *
+ * NOCASE, because "Cdev" and "cdev" are the same name to every human reading
+ * the ledger, and a uniqueness rule that disagrees with its readers is not
+ * protecting anything.
+ *
+ * Created separately from the table above, and tolerantly: a database that
+ * already holds duplicates would fail the CREATE and take the daemon down on
+ * boot. Better to run without the constraint and say so loudly than to refuse
+ * to start.
+ */
+function addHandleUniqueness() {
+  try {
+    db.exec(`CREATE UNIQUE INDEX IF NOT EXISTS workers_handle ON workers (handle COLLATE NOCASE)`);
+  } catch {
+    const dupes = db
+      .prepare(
+        `SELECT handle, COUNT(*) n FROM workers GROUP BY handle COLLATE NOCASE HAVING n > 1 ORDER BY n DESC`,
+      )
+      .all() as { handle: string; n: number }[];
+    console.warn(
+      `[store] handles are NOT unique: ${dupes.map((d) => `${d.handle}×${d.n}`).join(", ")}. ` +
+        `Rename or remove the duplicates and restart to enforce it.`,
+    );
+  }
+}
+addHandleUniqueness();
+
+/** Case-insensitive, because that is how the uniqueness rule is enforced. */
+export function getWorkerByHandle(handle: string): WorkerRow | null {
+  const r = db.prepare(`SELECT * FROM workers WHERE handle = ? COLLATE NOCASE`).get(handle.trim()) as any;
+  return r ? toWorker(r) : null;
+}
+
+/**
+ * Every worker that proved this Concordium account.
+ *
+ * Plural deliberately. A worker row is not unique per account — the same
+ * person can verify more than one worker, and three did so during testing.
+ * Returning one of them silently would hand someone back an account that
+ * happens to sort first, so the caller is made to deal with the ambiguity.
+ */
+export function workersByConcordiumAccount(account: string): WorkerRow[] {
+  const rows = db
+    .prepare(`SELECT * FROM workers WHERE concordium_account = ? ORDER BY verified_at DESC`)
+    .all(account) as any[];
+  return rows.map(toWorker);
+}
+
 // ── Schema migration ────────────────────────────────────────────────────────
 // Older databases predate client_address. CREATE TABLE IF NOT EXISTS will not add
 // a column to a table that already exists, and the deployed daemon runs on a

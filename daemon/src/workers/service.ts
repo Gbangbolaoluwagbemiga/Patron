@@ -59,6 +59,24 @@ export async function join(params: JoinParams): Promise<store.WorkerRow> {
     if (existing) return existing; // idempotent: tapping "join" twice is not two people
   }
 
+  /*
+   * Checked AFTER the idempotent return, so rejoining from the same device
+   * does not trip over your own name.
+   *
+   * This is a check and then an insert, so two simultaneous joins on the same
+   * name can both pass it. The unique index is what actually guarantees
+   * uniqueness; this exists to turn a constraint violation into a sentence a
+   * person can act on. If the index is missing — an older database with
+   * duplicates in it — this check still does the useful work.
+   */
+  if (store.getWorkerByHandle(handle)) {
+    throw new UserFacingError(
+      `The name "${handle}" is taken. Handles are how people are credited in the public ledger, so they cannot ` +
+        `be shared. Pick another — or, if that is you on a different device, use "I've been here before" to sign ` +
+        `back in with the Concordium account you proved.`,
+    );
+  }
+
   const id = crypto.randomUUID();
 
   if (params.ownAddress) {

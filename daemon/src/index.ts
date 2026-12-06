@@ -907,7 +907,13 @@ const server = http.createServer(async (req, res) => {
         mode: worker.mode,
       });
     } catch (err) {
-      return json(res, 500, { error: clientError(err) });
+      /*
+       * A taken handle is the caller's to fix, not a server fault. 500 told
+       * the browser "Patron broke, try later" for a message whose whole job
+       * is "pick another name" — and a 500 is what a retry loop retries.
+       */
+      const status = err instanceof workers.UserFacingError ? 400 : 500;
+      return json(res, status, { error: clientError(err) });
     }
   }
 
@@ -1571,6 +1577,75 @@ const server = http.createServer(async (req, res) => {
        * instead of "you did something wrong".
        */
       return json(res, 503, { error: `could not reach the Concordium node: ${clientError(err)}` });
+    }
+  }
+
+  /**
+   * Sign back in with the Concordium account you already proved.
+   *
+   * A worker's session is a UUID in the browser's localStorage and nothing
+   * else, so clearing site data, switching browser or wiping a profile loses
+   * the account AND the USDC in its wallet, with no way back. That is the
+   * real exposure here — not impersonation, which was never possible, because
+   * nothing in Patron looks a worker up by handle.
+   *
+   * The key is the account they already proved. No email, no password, no
+   * personal data: Patron stores sentences about people, not people, and a
+   * recovery mechanism is a poor reason to stop.
+   *
+   * Only verified workers can come back this way. Anyone who never verified
+   * has nothing to prove control of, which is a real gap and is written down
+   * rather than papered over.
+   */
+  if (req.method === "POST" && url.pathname === "/api/worker/recover") {
+    try {
+      const b = JSON.parse(await readBody(req)) as {
+        account?: string;
+        challenge?: string;
+        signature?: unknown;
+      };
+      if (!b.account || !b.challenge || !b.signature) {
+        return json(res, 400, { error: "account, challenge and signature are all required" });
+      }
+
+      /*
+       * Signature FIRST, before any lookup. Checking whether the account has
+       * workers before proving control would turn this into an oracle: post
+       * an account, read the error, learn whether that person uses Patron.
+       */
+      const check = await concordium.verifySignedChallenge(b.account, b.signature as any, b.challenge);
+      if (check.verdict === "unknown") {
+        return json(res, 503, { error: `Could not reach Concordium to check the signature: ${check.reasons.join("; ")}` });
+      }
+      if (check.verdict !== "verified") {
+        return json(res, 401, { error: `Signature did not verify against ${b.account}: ${check.reasons.join("; ")}` });
+      }
+
+      const found = store.workersByConcordiumAccount(b.account);
+      if (found.length === 0) {
+        return json(res, 404, {
+          error:
+            "That signature is valid, but no worker here has proved this account. If you joined and never " +
+            "verified, there is nothing tying this account to that worker and it cannot be recovered this way.",
+        });
+      }
+
+      /*
+       * All of them, not the newest. One account can have verified several
+       * workers — three did during testing — and silently returning whichever
+       * sorts first would hand someone an account that is not the one they
+       * meant. The chooser is the person who owns them.
+       */
+      return json(res, 200, {
+        workers: found.map((w) => ({
+          id: w.id,
+          handle: w.handle,
+          address: w.walletAddress,
+          verifiedAt: w.verifiedAt,
+        })),
+      });
+    } catch (err) {
+      return json(res, 400, { error: clientError(err) });
     }
   }
 

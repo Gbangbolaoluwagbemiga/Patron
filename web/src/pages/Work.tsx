@@ -14,6 +14,7 @@ import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { ARC_EXPLORER, DAEMON_URL } from "../api";
 import { TELEGRAM_BOT_URL, cardMotion, shorten } from "../components";
+import { detectWallet } from "../concordiumWallet";
 import { IconCheck, IconCoin, IconScroll, IconSwords, IconTelegram } from "../Icon";
 import { useCountUp } from "../motion";
 
@@ -156,6 +157,66 @@ export default function Work() {
     return () => window.clearInterval(t);
   }, []);
 
+  /*
+   * Coming back.
+   *
+   * A session here is a UUID in localStorage and nothing else, so clearing
+   * site data or switching browser loses the worker AND the USDC in its
+   * wallet. The key back in is the Concordium account they already proved:
+   * no email, no password, nothing personal stored. Only verified workers
+   * can use it, because only they have anything to prove control of.
+   */
+  const [recovering, setRecovering] = useState(false);
+  const [recoverError, setRecoverError] = useState("");
+  const [choices, setChoices] = useState<{ id: string; handle: string; address: string | null }[] | null>(null);
+
+  async function recover() {
+    setRecoverError("");
+    setChoices(null);
+    setRecovering(true);
+    try {
+      const wallet = await detectWallet();
+      if (!wallet) throw new Error("No Concordium wallet found in this browser. Install the extension and reload.");
+      const account = await wallet.connect();
+      if (!account) throw new Error("The wallet did not return an account. Approve the connection and try again.");
+
+      const issued = await (await fetch(`${DAEMON_URL}/api/verify/challenge`)).json();
+      if (!issued?.challenge) throw new Error(issued?.error ?? "Patron could not reach the Concordium node.");
+
+      const signature = await wallet.signMessage(account, issued.challenge);
+      const res = await fetch(`${DAEMON_URL}/api/worker/recover`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ account, challenge: issued.challenge, signature }),
+      });
+      const body = await res.json();
+      if (!res.ok) throw new Error(body.error ?? "Could not sign you back in.");
+
+      /*
+       * One account can have verified several workers, so the daemon returns
+       * all of them and the person picks. Taking the first silently would
+       * hand someone back an account they did not mean.
+       */
+      if (body.workers.length === 1) {
+        adopt(body.workers[0].id);
+      } else {
+        setChoices(body.workers);
+      }
+    } catch (e) {
+      setRecoverError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setRecovering(false);
+    }
+  }
+
+  function adopt(id: string) {
+    window.localStorage.setItem(STORAGE_KEY, id);
+    /* A hard reload, not just state: every page reads the id from storage at
+       mount, and leaving them on the old one is how half the UI shows the
+       previous worker. */
+    window.location.reload();
+  }
+
   async function join() {
     if (!handle.trim()) return;
     setBusy(true);
@@ -242,6 +303,32 @@ export default function Work() {
             </button>
           </div>
           {error && <div className="post-quest-msg error">{error}</div>}
+        </div>
+
+        <div className="post-quest" style={{ marginTop: 18 }}>
+          <div className="post-quest-label">I've been here before</div>
+          <p style={{ color: "var(--muted)", fontSize: 14, margin: "0 0 14px", maxWidth: "62ch" }}>
+            Your account lives in this browser. If you cleared it or you're on a different machine, sign back in with
+            the Concordium account you proved — Patron has no password and no email to send you, by design.
+          </p>
+          <div className="post-quest-fields">
+            <button onClick={recover} disabled={recovering}>
+              {recovering ? "Waiting for your wallet…" : "Sign in with Concordium"}
+            </button>
+          </div>
+          {choices && (
+            <div style={{ marginTop: 14 }}>
+              <div style={{ color: "var(--muted)", fontSize: 13, marginBottom: 8 }}>
+                This account verified more than one worker. Which one is yours?
+              </div>
+              {choices.map((c) => (
+                <button key={c.id} style={{ marginRight: 8, marginBottom: 8 }} onClick={() => adopt(c.id)}>
+                  {c.handle} · {c.address ? `${c.address.slice(0, 6)}…${c.address.slice(-4)}` : "no wallet"}
+                </button>
+              ))}
+            </div>
+          )}
+          {recoverError && <div className="post-quest-msg error">{recoverError}</div>}
         </div>
 
         {/* The other door, said plainly at the moment someone is deciding.

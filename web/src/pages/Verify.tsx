@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { DAEMON_URL } from "../api";
+import { detectWallet, type WalletApi } from "../concordiumWallet";
 
 /**
  * /verify — prove a real person stands behind a contractor.
@@ -26,12 +27,6 @@ import { DAEMON_URL } from "../api";
  * and we would learn only that the applicant owns a wallet.
  */
 
-type WalletApi = {
-  connect: () => Promise<string | undefined>;
-  requestVerifiablePresentation: (challenge: string, statements: unknown[]) => Promise<unknown>;
-  signMessage: (account: string, message: string | { data: string; schema: string }) => Promise<unknown>;
-};
-
 type Phase = "idle" | "connecting" | "proving" | "submitting" | "done" | "error";
 
 interface Status {
@@ -42,28 +37,6 @@ interface Status {
   verifiedAt?: number | null;
   proved?: string[];
   required?: boolean;
-}
-
-/**
- * The extension injects `window.concordium` asynchronously, so a single check
- * on mount reports "no wallet" to people who have one. Poll briefly instead.
- */
-function detectWallet(timeoutMs = 4000): Promise<WalletApi | null> {
-  return new Promise((resolve) => {
-    const found = (window as any).concordium;
-    if (found) return resolve(found);
-    const started = Date.now();
-    const t = setInterval(() => {
-      const w = (window as any).concordium;
-      if (w) {
-        clearInterval(t);
-        resolve(w);
-      } else if (Date.now() - started > timeoutMs) {
-        clearInterval(t);
-        resolve(null);
-      }
-    }, 150);
-  });
 }
 
 /** The three steps, shown as a rail so the wallet popups are not a surprise. */
