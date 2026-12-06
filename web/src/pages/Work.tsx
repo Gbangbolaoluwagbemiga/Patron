@@ -147,7 +147,15 @@ export default function Work() {
 
   useEffect(() => {
     const saved = window.localStorage.getItem(STORAGE_KEY);
-    if (saved) void refreshMe(saved);
+    if (saved) {
+      void refreshMe(saved);
+      void fetch(`${DAEMON_URL}/api/verify/status?workerId=${encodeURIComponent(saved)}`)
+        .then((r) => r.json())
+        .then((v) => setVerified(!!v?.verified))
+        .catch(() => {
+          /* The prompt is a nicety. Failing to read status must not break the page. */
+        });
+    }
     void api<Quest[]>("/api/worker/quests").then(setQuests).catch(() => {});
     const t = window.setInterval(() => {
       void api<Quest[]>("/api/worker/quests").then(setQuests).catch(() => {});
@@ -166,6 +174,16 @@ export default function Work() {
    * no email, no password, nothing personal stored. Only verified workers
    * can use it, because only they have anything to prove control of.
    */
+  /*
+   * Whether this worker has proved a Concordium identity.
+   *
+   * Nothing told a new member that verifying was even possible, so the
+   * identity layer — the strongest thing Patron has — was invisible to the
+   * people it is for. null means "not asked yet"; the prompt stays hidden
+   * until we actually know, so it cannot flash on for someone who is verified.
+   */
+  const [verified, setVerified] = useState<boolean | null>(null);
+
   const [recovering, setRecovering] = useState(false);
   const [recoverError, setRecoverError] = useState("");
   const [choices, setChoices] = useState<{ id: string; handle: string; address: string | null }[] | null>(null);
@@ -410,6 +428,24 @@ export default function Work() {
         )}
       </AnimatePresence>
       {error && <div className="post-quest-msg error">{error}</div>}
+
+      {/* The nudge that was missing. Someone joins, gets a wallet, and is
+          never told that proving an identity is possible or why it is worth
+          doing — so the thing that makes Patron different never reaches the
+          person it protects. Shown only once we know they are NOT verified. */}
+      {me && verified === false && (
+        <div className="keycard" style={{ marginTop: 18 }}>
+          <b>Prove you're a real person.</b> It's optional and unverified work is still paid in full — but when two
+          applicants score the same, the one who is answerable wins. It also makes you eligible to sit on dispute
+          panels. You prove you're over 18 and outside a restricted country in zero knowledge: Patron is told yes or
+          no and never sees your date of birth, your country or your name.
+          <br />
+          <br />
+          <a className="dsp-btn" href="/verify" style={{ display: "inline-block" }}>
+            Verify with Concordium →
+          </a>
+        </div>
+      )}
 
       {/* Your own commissions, before the open board.
           The board only ever lists jobs still at "posted", so being hired made
