@@ -147,15 +147,7 @@ export default function Work() {
 
   useEffect(() => {
     const saved = window.localStorage.getItem(STORAGE_KEY);
-    if (saved) {
-      void refreshMe(saved);
-      void fetch(`${DAEMON_URL}/api/verify/status?workerId=${encodeURIComponent(saved)}`)
-        .then((r) => r.json())
-        .then((v) => setVerified(!!v?.verified))
-        .catch(() => {
-          /* The prompt is a nicety. Failing to read status must not break the page. */
-        });
-    }
+    if (saved) void refreshMe(saved);
     void api<Quest[]>("/api/worker/quests").then(setQuests).catch(() => {});
     const t = window.setInterval(() => {
       void api<Quest[]>("/api/worker/quests").then(setQuests).catch(() => {});
@@ -234,6 +226,34 @@ export default function Work() {
        previous worker. */
     window.location.reload();
   }
+
+  /*
+   * Keyed on the worker, not on mount.
+   *
+   * The first version fetched this once when the page loaded. Someone who
+   * JOINED on that same page had no worker id at mount, so the status was
+   * never fetched, `verified` stayed null, and the prompt — the whole point
+   * of which is to catch people the moment they join — appeared only if they
+   * happened to reload. Following me?.id means joining triggers it.
+   */
+  useEffect(() => {
+    if (!me?.id) {
+      setVerified(null);
+      return;
+    }
+    let cancelled = false;
+    void fetch(`${DAEMON_URL}/api/verify/status?workerId=${encodeURIComponent(me.id)}`)
+      .then((r) => r.json())
+      .then((v) => {
+        if (!cancelled) setVerified(!!v?.verified);
+      })
+      .catch(() => {
+        /* The prompt is a nicety. Failing to read status must not break the page. */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [me?.id]);
 
   async function join() {
     if (!handle.trim()) return;
