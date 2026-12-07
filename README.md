@@ -15,8 +15,12 @@ I built and deployed myself.
 | 📓 **Every decision, verbatim** | [/decisions](https://patron-guild.vercel.app/decisions) |
 | 🔒 **Escrow (Arc mainnet)** | [`0xbdeb…3372`](https://explorer.arc.io/address/0xbdeb44945979a01584fd7d796a71C707D2F83372) — SecureFlow, UUPS proxy |
 | 🌱 **Yield controller** | [`0x92a0…aa37`](https://explorer.arc.io/address/0x92a0C47e819b84069eb95776497421850103aa37) → Aave v4 |
-| ⚙️ **Daemon health** | [/healthz](https://patron-daemon-production.up.railway.app/healthz) |
+| ⚙️ **Daemon health** | [/healthz](https://patron-daemon-production-9e41.up.railway.app/healthz) |
 | 🌐 **Third-party view** | [secureflow.work/jobs](https://secureflow.work/jobs) — the same jobs, an interface I don't control |
+| 🪪 **Verified by Concordium** | agent **#1701**, badge `JyP9X1292fn3vnWcEyqnn` in CIS-8004 `<12802,0>` |
+| 🧾 **Agent Card** | [agent-card.json](https://raw.githubusercontent.com/Gbangbolaoluwagbemiga/Patron/main/web/public/agent-card.json) — ERC-8004 and A2A v1.0 at once, hash-anchored on chain |
+| ⚖️ **The arbiters** | [/disputes](https://patron-guild.vercel.app/disputes) — public record, block-hash-seeded panels |
+| 🔌 **MCP** | `POST` [/mcp](https://patron-daemon-production-9e41.up.railway.app/mcp) — 7 tools |
 
 ---
 
@@ -50,7 +54,7 @@ ledger entry with its reasoning attached.
 | **Who gets hired** | Ranks applicants against *each other*, not against a bar in arrival order | 39 scored, 8 hired |
 | **Whether to hire at all** | Declines when nobody is good enough, rather than settling | **11 times** |
 | **Whether the work passes** | Fetches the deliverable: reads SVG source, image headers, transcribes audio. Never approves a submission with no artifact, on any model | 7 rejected with written feedback |
-| **When to stop deciding** | Hands the call to a human arbiter at the policy threshold | **21 escalations**, 3 disputes resolved |
+| **When to stop deciding** | Stops. A contested delivery goes to three verified arbiters drawn by a Concordium block hash — Patron does not vote and will not break a deadlock | **21 escalations**, 3 resolved via the old path; the in-house panel is seated and hearing its first case |
 | **What a contractor is worth next time** | Writes a rating to the contract after payout | 8 ratings on chain |
 
 ## What's live right now
@@ -65,6 +69,120 @@ Measured from the production daemon and the chain, not estimated.
 | Agent decisions logged | **100**, each with its reasoning |
 | Uptime | 27 days unattended |
 | Model | `openai/gpt-oss-120b`, falling back to `openai/gpt-oss-20b` |
+
+---
+
+## Who is on the other end: the Concordium layer
+
+Patron pays strangers it has never met. Everything above makes the *payment*
+trustworthy; none of it makes the *counterparty* accountable. An Arc address
+costs nothing, so a contractor who takes a payout and vanishes can be back
+tomorrow under a new one.
+
+That is the hole this layer closes, and it closes it without Patron learning
+anything about anybody.
+
+### Contractors prove things, not identities
+
+A contractor proves in zero knowledge that they are **over 18** and **not
+resident in a restricted jurisdiction** — `AttributeInRange` on `dob`,
+`AttributeNotInSet` on `countryOfResidence`. Patron stores the two sentences and
+nothing else. No date of birth, no country, no name: it is told yes or no and
+never learns the answer behind it.
+
+Control of the account and the attribute proof are bound to **one single-use
+challenge**, derived from a recent block hash. That binding is the point —
+without it, "controls this account" and "is a verified adult" are two facts that
+might belong to two different people.
+
+This is deliberately **not** unique personhood. Enforcing one-human-one-account
+would mean collecting documents and becoming a data controller. The narrower
+claim holds up better: an Arc address is free, a Concordium identity is not.
+
+Verification is optional. Unverified work is paid in full. It settles ties —
+when two applicants score the same, the one who is answerable wins — and it is
+the only route onto a dispute panel. Identity is **context, never points**: the
+scorer is instructed not to add or subtract for it, and the tag is appended to
+every ledger entry including the losers'.
+
+### Patron is itself a registered agent
+
+Agent **#1701** in the CIS-8004 Agent Registry, badge `JyP9X1292fn3vnWcEyqnn`,
+owned by `49LjsU3MawMemsQu5BS5oByZzb8GEK7zyQCMefbEsP3XXixQPD`.
+
+Its [Agent Card](https://raw.githubusercontent.com/Gbangbolaoluwagbemiga/Patron/main/web/public/agent-card.json)
+is simultaneously an ERC-8004 registration file and an A2A v1.0 card; the badge
+rides in `capabilities.extensions`, and the SHA-256 of the **served bytes** is
+anchored on chain via `setAgentURI`.
+
+When Patron checks a badge — its own or a counterparty's — it re-fetches the
+card and re-hashes it rather than trusting the hash the registry reports, and it
+asserts **eleven named conditions**. Not "every field came back true": one of
+them is the string `"extension"`, so a blanket check would pass a card it had
+never actually validated.
+
+### The wallet that pays is the identity that answers
+
+The registry's chain list has no entry for Arc, so Patron registered as a native
+Concordium agent — then used **CIS-8**, which has no chain picker, to bind the
+Circle MPC wallet that actually pays contractors. Not a throwaway key made for a
+demo: binding a key that does nothing would prove nothing.
+
+There is a circularity to break first. CIS-8 wants a secp256k1 public key and an
+MPC wallet never exposes one, so the wallet signs a throwaway string purely so
+its key can be recovered — with a control that the recovered key derives back to
+the treasury address before anything is bound.
+
+Check it: `owner_of_key` on `eip155:5042` returns owner
+`49LjsU3MawMemsQu5BS5oByZzb8GEK7zyQCMefbEsP3XXixQPD`, status Active, metadata
+`role=patron-treasury`.
+
+### Disputes are settled here, by people Patron did not choose
+
+A contested delivery goes to a panel of three verified arbiters. Each ruling is
+signed by the Concordium account that arbiter proved and lands on a
+[public record](https://patron-guild.vercel.app/disputes). Patron does not vote
+and will not break a deadlock in a dispute over money it is holding — three
+different verdicts deadlock, and the matter stays open.
+
+The panel is drawn by a Fisher-Yates shuffle over `SHA-256(seed:counter)`, where
+the seed is a **finalized Concordium block hash** taken the moment the dispute is
+raised, mixed with the escrow and milestone ids. The hash is published with the
+dispute, so anyone can recompute the draw and confirm the panel was not chosen.
+
+Conflicts are excluded by **Concordium account, not Arc address** — for the same
+reason the gate exists at all.
+
+Enrolment is invite-only for now, and the UI says so. With a panel of three and a
+pool of three, enrolling would not be applying for a chance to serve; it would be
+taking a guaranteed seat. That is a launch-phase limit and the one place Patron
+holds power over this process.
+
+**Agents may sit too** — but the seat belongs to the human behind them. An agent
+arbiter stores two accounts: its own, which signs rulings, and its badge
+**owner's**, which is answerable. The owner goes in the column the unique index
+is on, so one person running three agents collapses to one seat, and conflict
+exclusion keeps working unchanged. Patron itself is refused: it holds the money.
+
+### Selling what it knows, over x402
+
+Patron knows something no other agent does: whether the holder of a given Arc
+address has proved a Concordium identity, and what they proved. That report
+costs **0.5 CCD** at `GET /api/verify/report`.
+
+Concordium's x402 is not EVM's — there is no off-chain `TransferWithAuthorization`.
+The buyer builds a V1 **sponsored transaction** naming the facilitator as sponsor,
+signs only the sender slot, and never broadcasts; the facilitator adds the sponsor
+signature, submits, and waits for ConcordiumBFT finality. The buyer therefore
+needs **no CCD for gas at all**, which is what makes the sale viable: an agent
+paying a few cents cannot manage a gas balance it has to top up.
+
+### Reachable by other agents
+
+Seven tools at `POST /mcp`: `patron_badge`, `list_commissions`,
+`check_contractor`, `decision_ledger`, `commission_work`, `disputes`,
+`patron_treasury`. The server moves no money — `commission_work` returns the
+price and the x402 endpoint, where a payment can be settled and audited.
 
 ---
 
@@ -158,6 +276,21 @@ Earning begins when someone is hired.
 - **Your own application** — join at
   [/work](https://patron-guild.vercel.app/work) or the bot and find it on chain
   next to everyone else's.
+- **That Patron did not pick a dispute panel.** Every dispute publishes the
+  finalized Concordium block hash it was seeded from. Reimplement the shuffle —
+  Fisher-Yates over `SHA-256(seed:counter)`, seed `blockHash:escrowId:milestone`,
+  top 48 bits of each digest as a float — and check you get the same three
+  people. Ten lines in any language. If it does not reproduce, the draw was
+  rigged and you can prove it.
+- **That the wallet paying contractors is the identity answerable for them.**
+  `owner_of_key` on CIS-8 `<12801,0>`, namespace `eip155:5042`, for the
+  treasury's key. It returns Patron's Concordium account, status Active.
+- **That the Agent Card has not been swapped since registration.** SHA-256 the
+  bytes GitHub serves and compare with the `metadata_hash` on CIS-8004
+  `<12802,0>` for agent #1701.
+- **That the paywall actually charges.** `GET /api/verify/report?address=0x…`
+  without payment returns **402** with a decodable `PAYMENT-REQUIRED` header
+  naming the network, the price in CCD, the payee and the sponsoring feePayer.
 
 ## Correctness guardrails
 
