@@ -652,6 +652,20 @@ export function updateTaskBrief(id: string, briefJson: string): void {
 }
 
 /** Column names to field names, in one place so every task query agrees. */
+/**
+ * The commission behind an escrow id, scoped to this chain.
+ *
+ * Escrow ids are per-deployment counters, so an unscoped lookup can return a
+ * row from a different network that happens to share a number — the same
+ * confusion the chain_id column exists to prevent.
+ */
+export function getTaskByEscrow(escrowId: string): TaskRow | null {
+  const r = db
+    .prepare(`SELECT * FROM tasks WHERE escrow_id = ? AND (chain_id IS NULL OR chain_id = ?) ORDER BY created_at DESC LIMIT 1`)
+    .get(escrowId, chainId) as any;
+  return r ? toTaskRow(r) : null;
+}
+
 function toTaskRow(r: any): TaskRow {
   return {
     id: r.id,

@@ -1476,7 +1476,6 @@ const server = http.createServer(async (req, res) => {
       const st = await disputes.fileStatement({
         disputeId: String(b.disputeId),
         account: String(b.account),
-        role: String(b.role ?? "witness"),
         body: String(b.body ?? ""),
         evidence: b.evidence,
         challenge: String(b.challenge),

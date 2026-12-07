@@ -398,7 +398,6 @@ function DisputeCard({ dispute, me, onChanged }: { dispute: Dispute; me: Me | nu
      record and a party answering it are different people doing different
      things, and sharing a busy flag would disable one while the other works. */
   const [stBody, setStBody] = useState("");
-  const [stRole, setStRole] = useState<"contractor" | "client">("contractor");
   const [stLinks, setStLinks] = useState("");
   const [stBusy, setStBusy] = useState(false);
   const [stError, setStError] = useState<string | null>(null);
@@ -423,7 +422,6 @@ function DisputeCard({ dispute, me, onChanged }: { dispute: Dispute; me: Me | nu
         body: JSON.stringify({
           disputeId: dispute.id,
           account,
-          role: stRole,
           body: stBody,
           evidence: stLinks
             .split(/[\s,]+/)
@@ -557,15 +555,15 @@ function DisputeCard({ dispute, me, onChanged }: { dispute: Dispute; me: Me | nu
         </h4>
         {dispute.statements.length === 0 ? (
           <p className="dsp-empty">
-            Only the account above has been heard from. Anyone with a Concordium account can answer it until the
-            first ruling is signed.
+            Only the account above has been heard from. The other party can answer it until the first ruling is
+            signed; nobody else can write to this record.
           </p>
         ) : (
           dispute.statements.map((st) => (
             <div key={st.id} className="dsp-stmt">
               <div className="dsp-stmt-who">
                 <strong>{st.handle ?? st.account.slice(0, 10) + "…"}</strong>
-                <span className="dsp-role">claims to be the {st.role}</span>
+                <span className="dsp-role">the {st.role}</span>
                 <span className="dsp-acct">{st.account.slice(0, 12)}…</span>
               </div>
               <p>{st.body}</p>
@@ -595,14 +593,6 @@ function DisputeCard({ dispute, me, onChanged }: { dispute: Dispute; me: Me | nu
           </button>
         ) : (
           <div className="dsp-file">
-            <div className="dsp-roles">
-              {(["contractor", "client"] as const).map((r) => (
-                <label key={r} data-on={stRole === r ? "yes" : "no"}>
-                  <input type="radio" name={`r-${dispute.id}`} checked={stRole === r} onChange={() => setStRole(r)} />
-                  <span>{r}</span>
-                </label>
-              ))}
-            </div>
             <textarea
               className="dsp-why"
               placeholder="What happened, in your words. Name the acceptance criteria you think were or were not met."
@@ -625,8 +615,9 @@ function DisputeCard({ dispute, me, onChanged }: { dispute: Dispute; me: Me | nu
               </button>
             </div>
             <p className="dsp-empty">
-              Signed by your Concordium account and published in full. Patron does not verify that you are who you
-              say you are — the role is your claim, and the panel weighs it.
+              Signed by your Concordium account and published in full. Patron already knows which side of this
+              commission you are — it decided who to hire and recorded who funded the escrow — so your role is not
+              something you tell it.
             </p>
             {stError && <p className="dsp-error">{stError}</p>}
           </div>

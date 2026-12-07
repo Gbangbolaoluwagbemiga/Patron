@@ -235,11 +235,27 @@ export async function raiseDispute(
     throw new UserFacingError("A dispute needs a stated reason. The panel reads it, and so does the other party.");
   }
 
+  /*
+   * Resolve the parties from Patron's own records rather than the caller's.
+   *
+   * These used to be whatever the caller passed, and the first real dispute
+   * was raised with both of them null — which left the panel unable to tell
+   * who the sides even were, and made it impossible to restrict the record to
+   * them. Patron already knows: it decided who to hire, and it recorded who
+   * funded the escrow. Asking the caller was asking the wrong party.
+   *
+   * The caller can still override, because a dispute can be raised about a
+   * job whose parties Patron got wrong, and refusing to record a correction
+   * would be worse than trusting one.
+   */
+  const contractorAddress = input.contractorAddress ?? store.hiredFor(input.escrowId);
+  const clientAddress = input.clientAddress ?? store.getTaskByEscrow(input.escrowId)?.clientAddress ?? null;
+
   const draw = await drawPanel({
     escrowId: input.escrowId,
     milestoneIndex,
-    contractorAddress: input.contractorAddress,
-    clientAddress: input.clientAddress,
+    contractorAddress,
+    clientAddress,
   });
 
   const dispute = store.insertDispute({
@@ -250,8 +266,8 @@ export async function raiseDispute(
     raisedBy: input.raisedBy,
     raisedByAddress: input.raisedByAddress ?? null,
     reason: input.reason.trim(),
-    contractorAddress: input.contractorAddress ?? null,
-    clientAddress: input.clientAddress ?? null,
+    contractorAddress,
+    clientAddress,
     status: "voting",
     outcome: null,
     seedBlockHash: draw.seedBlockHash,
@@ -301,16 +317,26 @@ export interface VoteResult {
  */
 // ── Statements ──────────────────────────────────────────────────────────────
 
-/*
- * Two roles, because there are two parties.
+/**
+ * Which side of this dispute an account is, or null if it is neither.
  *
- * A "witness" role was here briefly. Since anyone holding a Concordium
- * account may file, it amounted to an open invitation for bystanders to weigh
- * in on a dispute about other people's money — noise with the shape of
- * fairness. Someone with something genuinely useful to add can still say so as
- * one of the two sides, and the panel can see who signed it.
+ * The role is DERIVED, never claimed. An earlier version let the filer pick
+ * it and labelled the result "claims to be the contractor", which put a
+ * stranger's assertion in front of a panel deciding where money goes. Patron
+ * knows who it hired and who funded the escrow; asking is both unnecessary
+ * and worse.
+ *
+ * Matching is Arc address → the Concordium account that address proved. An
+ * address alone would be no gate at all, since addresses are free; the whole
+ * point of the identity layer is that the account behind one is not.
  */
-const ROLES = ["contractor", "client"] as const;
+function sideOf(dispute: store.DisputeRow, account: string): store.StatementRole | null {
+  const accountFor = (addr: string | null) =>
+    addr ? (store.verificationForAddress(addr)?.account ?? null) : null;
+  if (accountFor(dispute.contractorAddress) === account) return "contractor";
+  if (accountFor(dispute.clientAddress) === account) return "client";
+  return null;
+}
 
 /**
  * File a signed statement on a dispute.
@@ -334,7 +360,6 @@ const ROLES = ["contractor", "client"] as const;
 export async function fileStatement(input: {
   disputeId: string;
   account: string;
-  role: string;
   body: string;
   evidence?: unknown;
   challenge: string;
@@ -356,13 +381,6 @@ export async function fileStatement(input: {
   }
   if (dispute.status !== "voting") {
     throw new UserFacingError(`This dispute is ${dispute.status}. Statements can only be filed while it is open.`);
-  }
-
-  /* No default. A statement whose role we had to guess is a statement whose
-     role the filer never claimed, and the panel should not be shown a guess. */
-  const role = String(input.role ?? "").trim();
-  if (!(ROLES as readonly string[]).includes(role)) {
-    throw new UserFacingError(`Role must be one of: ${ROLES.join(", ")}.`);
   }
 
   const body = String(input.body ?? "").trim();
@@ -405,6 +423,23 @@ export async function fileStatement(input: {
     throw new UserFacingError(`Signature did not verify against ${input.account}: ${check.reasons.join("; ")}`);
   }
 
+  /*
+   * Only the two parties. Checked AFTER the signature, so the endpoint cannot
+   * be used to ask "is this account a party to that dispute?" without first
+   * proving control of it.
+   */
+  const role = sideOf(dispute, input.account);
+  if (!role) {
+    const known = dispute.contractorAddress || dispute.clientAddress;
+    throw new UserFacingError(
+      known
+        ? "Only the contractor and the client on this commission can file a statement. This is their dispute, " +
+          "and a record a stranger can write to is not evidence."
+        : "Patron does not know who the parties to this dispute are, so it cannot tell whether you are one of " +
+          "them. Nobody can file on it.",
+    );
+  }
+
   if (store.statementCountByAccount(dispute.id, input.account) > 0) {
     throw new UserFacingError(
       "This account has already filed a statement on this dispute. One each — an unlimited channel lets one " +
@@ -419,7 +454,7 @@ export async function fileStatement(input: {
     disputeId: dispute.id,
     account: input.account,
     handle: worker?.handle ?? null,
-    role: role as store.StatementRole,
+    role,
     body,
     evidence,
     challenge: input.challenge,
