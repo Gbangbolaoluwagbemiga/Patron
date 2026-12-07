@@ -51,24 +51,35 @@ ledger entry with its reasoning attached.
 | Decision | What it weighs | So far |
 |---|---|---|
 | **What the job is** | Turns a sentence of intent into a brief with acceptance criteria and priced milestones | — |
-| **Who gets hired** | Ranks applicants against *each other*, not against a bar in arrival order | 39 scored, 8 hired |
-| **Whether to hire at all** | Declines when nobody is good enough, rather than settling | **11 times** |
-| **Whether the work passes** | Fetches the deliverable: reads SVG source, image headers, transcribes audio. Never approves a submission with no artifact, on any model | 7 rejected with written feedback |
-| **When to stop deciding** | Stops. A contested delivery goes to three verified arbiters drawn by a Concordium block hash — Patron does not vote and will not break a deadlock | **21 escalations**, 3 resolved via the old path; the in-house panel is seated and hearing its first case |
-| **What a contractor is worth next time** | Writes a rating to the contract after payout | 8 ratings on chain |
+| **Who gets hired** | Ranks applicants against *each other*, not against a bar in arrival order | — |
+| **Whether to hire at all** | Declines when nobody is good enough, rather than settling | — |
+| **Whether the work passes** | Fetches the deliverable: reads SVG source, image headers, transcribes audio. Never approves a submission with no artifact, on any model | — |
+| **When to stop deciding** | Stops. A contested delivery goes to three verified arbiters drawn by a Concordium block hash — Patron does not vote and will not break a deadlock | 1 panel seated |
+| **What a contractor is worth next time** | Writes a rating to the contract after payout | on chain |
 
 ## What's live right now
 
-Measured from the production daemon and the chain, not estimated.
+Measured from the production daemon and the chain today, not estimated.
 
 | | |
 |---|---|
-| People onboarded to earn | **26** — 12 web, 14 Telegram, each a real Circle MPC wallet |
-| USDC locked into escrow | **$121.75** across 31 commissions |
-| Paid out to humans | **$32.51** — $17.00 Arc testnet, **$15.51 Arc mainnet** |
-| Agent decisions logged | **100**, each with its reasoning |
-| Uptime | 27 days unattended |
+| Verified contractors | **5** workers, **3** of them arbiters with distinct Concordium identities |
+| Dispute panels seated | **1**, drawn from finalized Concordium block `51743022` |
+| Open commissions on chain | **2**, read from SecureFlow rather than a local table |
+| Escrow (Arc mainnet) | [`0xbdeb…3372`](https://explorer.arc.io/address/0xbdeb44945979a01584fd7d796a71C707D2F83372) |
+| Treasury (Circle MPC) | [`0x5e8b…fc08`](https://explorer.arc.io/address/0x5e8bba91898d8c2b6a235619180dbe93e956fc08) — bound to Patron's Concordium identity on CIS-8 |
 | Model | `openai/gpt-oss-120b`, falling back to `openai/gpt-oss-20b` |
+
+> **About the numbers, honestly.** Earlier versions of this README quoted 26
+> people onboarded, $121.75 locked across 31 commissions, $32.51 paid out and
+> 100 logged decisions. Those were true when measured in October. The daemon's
+> storage volume was recreated on 8 November and its off-chain log — decisions,
+> applications, local commission rows — started again from empty. Rather than
+> keep quoting figures the live endpoints no longer show, they are removed.
+>
+> The money was never in that database. Escrows, payouts and ratings are in the
+> SecureFlow contract on Arc and are unaffected; anything that matters is still
+> [verifiable on chain](https://explorer.arc.io/address/0xbdeb44945979a01584fd7d796a71C707D2F83372).
 
 ---
 
@@ -189,8 +200,8 @@ price and the x402 endpoint, where a payment can be settled and audited.
 ## The Telegram bot
 
 [**@PatronGuildbot**](https://t.me/PatronGuildbot) is a complete second front
-door, not a notifier. **14 of the 26 people who have earned through Patron never
-opened the website.**
+door, not a notifier. **People have joined, been hired and been paid without
+ever opening the website.**
 
 A person types `/start`, picks a name, and Patron provisions them a real Circle
 MPC wallet and funds its gas. They never see a seed phrase, install an
@@ -243,7 +254,7 @@ reaches a browser bundle.
 
 | | How it's used |
 |---|---|
-| **Agent Wallets** (dev-controlled MPC) | Patron's treasury is one; so is every wallet provisioned for a human. 26 created. |
+| **Agent Wallets** (dev-controlled MPC) | Patron's treasury is one; so is every wallet provisioned for a human. |
 | **x402 Nanopayments** | Both directions: agents commission Patron behind a 402 paywall, and Patron pays a portfolio-verification service mid-job. |
 | **Circle Gateway** | Gasless batching of those authorizations. |
 | **CCTP v2** | Cross-chain contractor payouts. Arc is domain 26. |
