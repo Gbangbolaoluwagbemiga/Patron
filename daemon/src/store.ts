@@ -455,6 +455,36 @@ db.exec(`
   );
   CREATE INDEX IF NOT EXISTS disputes_escrow ON disputes (escrow_id);
 
+  /*
+   * Statements: the other side of the story.
+   *
+   * A panel used to see exactly one thing — the sentence the person who raised
+   * the dispute wrote about it. Three people then decided where the money went
+   * on an account nobody had answered. "Hear the other side" is the oldest
+   * rule in adjudication and the record could not hold one.
+   *
+   * Every statement is signed by a Concordium account, for the same reason
+   * rulings are: an anonymous submission to a panel is worth nothing, and
+   * Patron must not be able to invent one on someone's behalf.
+   *
+   * No threading, no replies. A hearing needs ordering rules, a close, and a
+   * moderator; a record of what each side says needs none of that, and the
+   * unfairness being fixed here is one-sidedness, not lack of conversation.
+   */
+  CREATE TABLE IF NOT EXISTS dispute_statements (
+    id TEXT PRIMARY KEY,
+    dispute_id TEXT NOT NULL,
+    account TEXT NOT NULL,              -- the Concordium account that signed
+    handle TEXT,                        -- display only, resolved when written
+    role TEXT NOT NULL,                 -- 'contractor' | 'client' | 'witness'
+    body TEXT NOT NULL,
+    evidence TEXT NOT NULL,             -- JSON array of URLs
+    challenge TEXT NOT NULL,
+    signature TEXT NOT NULL,
+    filed_at INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS dispute_statements_dispute ON dispute_statements (dispute_id);
+
   CREATE TABLE IF NOT EXISTS dispute_votes (
     id TEXT PRIMARY KEY,
     dispute_id TEXT NOT NULL,
@@ -1399,6 +1429,89 @@ export function insertVote(v: Omit<VoteRow, "castAt">): void {
     `INSERT INTO dispute_votes (id, dispute_id, arbiter_id, verdict, reasoning, challenge, signature, cast_at)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
   ).run(v.id, v.disputeId, v.arbiterId, v.verdict, v.reasoning, v.challenge, v.signature, Date.now());
+}
+
+export type StatementRole = "contractor" | "client" | "witness";
+
+export interface StatementRow {
+  id: string;
+  disputeId: string;
+  account: string;
+  handle: string | null;
+  role: StatementRole;
+  body: string;
+  evidence: string[];
+  filedAt: number;
+}
+
+export function insertStatement(st: {
+  id: string;
+  disputeId: string;
+  account: string;
+  handle: string | null;
+  role: StatementRole;
+  body: string;
+  evidence: string[];
+  challenge: string;
+  signature: unknown;
+}): void {
+  db.prepare(
+    `INSERT INTO dispute_statements
+       (id, dispute_id, account, handle, role, body, evidence, challenge, signature, filed_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  ).run(
+    st.id,
+    st.disputeId,
+    st.account,
+    st.handle,
+    st.role,
+    st.body,
+    JSON.stringify(st.evidence),
+    st.challenge,
+    JSON.stringify(st.signature),
+    Date.now(),
+  );
+}
+
+/**
+ * The statements on a dispute, oldest first.
+ *
+ * The signature is deliberately NOT returned. It is kept so a ruling can be
+ * audited, but shipping it to every reader of a public page invites nothing
+ * useful and makes the payload large.
+ */
+export function statementsFor(disputeId: string): StatementRow[] {
+  return (
+    db
+      .prepare(`SELECT * FROM dispute_statements WHERE dispute_id = ? ORDER BY filed_at ASC`)
+      .all(disputeId) as any[]
+  ).map((r) => {
+    let evidence: string[] = [];
+    try {
+      const e = JSON.parse(r.evidence ?? "[]");
+      evidence = Array.isArray(e) ? e.map(String) : [];
+    } catch {
+      /* a malformed blob must not hide the statement itself */
+    }
+    return {
+      id: r.id,
+      disputeId: r.dispute_id,
+      account: r.account,
+      handle: r.handle ?? null,
+      role: r.role,
+      body: r.body,
+      evidence,
+      filedAt: r.filed_at,
+    };
+  });
+}
+
+/** How many statements this account has already filed on this dispute. */
+export function statementCountByAccount(disputeId: string, account: string): number {
+  const r = db
+    .prepare(`SELECT COUNT(*) n FROM dispute_statements WHERE dispute_id = ? AND account = ?`)
+    .get(disputeId, account) as any;
+  return Number(r?.n ?? 0);
 }
 
 export function votesFor(disputeId: string): VoteRow[] {

@@ -1403,6 +1403,17 @@ const server = http.createServer(async (req, res) => {
          * arbiters can share.
          */
         panel: d.panel.map((id) => ({ id, handle: store.getArbiter(id)?.handle ?? id })),
+        /* The other side of the story, shown to everyone — not just the
+           panel. A record a reader cannot see is not a public record. */
+        statements: store.statementsFor(d.id).map((st) => ({
+          id: st.id,
+          account: st.account,
+          handle: st.handle,
+          role: st.role,
+          body: st.body,
+          evidence: st.evidence,
+          filedAt: new Date(st.filedAt).toISOString(),
+        })),
         votes: store.votesFor(d.id).map((v) => ({
           arbiter: store.getArbiter(v.arbiterId)?.handle ?? v.arbiterId,
           verdict: v.verdict,
@@ -1448,6 +1459,31 @@ const server = http.createServer(async (req, res) => {
         console.error("[api]", err.message);
         return json(res, 409, { error: err.message, eligible: err.eligible, needed: err.needed });
       }
+      return json(res, 400, { error: clientError(err) });
+    }
+  }
+
+  /**
+   * File a signed statement on a dispute. See disputes/service.ts for why
+   * this is not restricted to the two named parties.
+   */
+  if (req.method === "POST" && url.pathname === "/api/disputes/statement") {
+    try {
+      const b = JSON.parse(await readBody(req)) as Record<string, any>;
+      if (!b.disputeId || !b.account || !b.challenge || !b.signature) {
+        return json(res, 400, { error: "disputeId, account, challenge and signature are all required" });
+      }
+      const st = await disputes.fileStatement({
+        disputeId: String(b.disputeId),
+        account: String(b.account),
+        role: String(b.role ?? "witness"),
+        body: String(b.body ?? ""),
+        evidence: b.evidence,
+        challenge: String(b.challenge),
+        signature: b.signature,
+      });
+      return json(res, 200, st);
+    } catch (err) {
       return json(res, 400, { error: clientError(err) });
     }
   }

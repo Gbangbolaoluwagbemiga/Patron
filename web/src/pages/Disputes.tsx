@@ -27,6 +27,16 @@ interface Vote {
   at: string;
 }
 
+interface Statement {
+  id: string;
+  account: string;
+  handle: string | null;
+  role: "contractor" | "client" | "witness";
+  body: string;
+  evidence: string[];
+  filedAt: string;
+}
+
 interface Dispute {
   id: string;
   escrowId: string;
@@ -39,6 +49,7 @@ interface Dispute {
   seedBlockHeight: string | null;
   panel: { id: string; handle: string }[];
   votes: Vote[];
+  statements: Statement[];
   createdAt: number;
   resolvedAt: number | null;
 }
@@ -277,6 +288,38 @@ export default function Disputes() {
           background: rgba(0,0,0,.25); color: var(--fg);
         }
         .dsp-btn[disabled] { opacity: .45; cursor: not-allowed; }
+        .dsp-record { margin-top: 22px; border-top: 1px solid var(--line); padding-top: 18px; }
+        .dsp-record h4 {
+          font-family: var(--serif); font-size: 15px; margin: 0 0 12px;
+          display: flex; align-items: center; gap: 8px;
+        }
+        .dsp-count {
+          font-family: ui-monospace, monospace; font-size: 11px; color: var(--muted);
+          border: 1px solid var(--line); border-radius: 999px; padding: 1px 7px;
+        }
+        .dsp-empty { color: var(--muted); font-size: 13.5px; margin: 10px 0 0; max-width: 68ch; line-height: 1.55; }
+        .dsp-stmt { border-left: 2px solid var(--line); padding: 2px 0 2px 14px; margin: 0 0 16px; }
+        .dsp-stmt p { margin: 6px 0 0; font-size: 14.5px; line-height: 1.6; max-width: 72ch; }
+        .dsp-stmt-who { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; font-size: 13px; }
+        .dsp-role { color: var(--muted); }
+        .dsp-acct { color: var(--muted); font-family: ui-monospace, monospace; font-size: 11.5px; }
+        .dsp-ev { margin: 8px 0 0; padding-left: 18px; font-size: 13px; }
+        .dsp-ev a { word-break: break-all; }
+        .dsp-file { margin-top: 14px; }
+        .dsp-roles { display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+        .dsp-roles label {
+          display: inline-flex; align-items: center; gap: 6px; cursor: pointer;
+          border: 1px solid var(--line); border-radius: 999px; padding: 5px 12px; font-size: 13px;
+        }
+        .dsp-roles label[data-on="yes"] { border-color: var(--accent, #e3b23c); }
+        .dsp-roles input { accent-color: var(--accent, #e3b23c); }
+        .dsp-links {
+          width: 100%; font: inherit; font-size: 13px; font-family: ui-monospace, monospace;
+          padding: 9px 12px; border-radius: 8px; border: 1px solid var(--line);
+          background: rgba(0,0,0,.25); color: var(--fg); margin-bottom: 12px;
+        }
+        .dsp-btn.ghost { background: transparent; color: var(--fg); border: 1px solid var(--line); }
+        .row { display: flex; gap: 10px; flex-wrap: wrap; }
         .dsp-note { color: var(--ok, #4ade80); font-size: 13.5px; margin: 12px 0 0; max-width: 62ch; }
         .dsp-btn {
           display: inline-block; font: inherit; font-weight: 600; font-size: 14px; padding: 10px 20px;
@@ -351,6 +394,59 @@ function DisputeCard({ dispute, me, onChanged }: { dispute: Dispute; me: Me | nu
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  /* Filing a statement. Separate state from voting: an arbiter reading the
+     record and a party answering it are different people doing different
+     things, and sharing a busy flag would disable one while the other works. */
+  const [stBody, setStBody] = useState("");
+  const [stRole, setStRole] = useState<"contractor" | "client" | "witness">("contractor");
+  const [stLinks, setStLinks] = useState("");
+  const [stBusy, setStBusy] = useState(false);
+  const [stError, setStError] = useState<string | null>(null);
+  const [filing, setFiling] = useState(false);
+
+  async function fileStatement() {
+    setStError(null);
+    if (stBody.trim().length < 20) return setStError("Say at least a sentence or two.");
+    setStBusy(true);
+    try {
+      const wallet = (window as any).concordium;
+      if (!wallet) throw new Error("The Concordium wallet extension is not available in this browser.");
+      const account = await wallet.connect();
+      if (!account) throw new Error("The wallet did not return an account.");
+      const issued = await (await fetch(`${DAEMON_URL}/api/verify/challenge`)).json();
+      if (!issued?.challenge) throw new Error(issued?.error ?? "Could not reach the Concordium node.");
+      const signature = await wallet.signMessage(account, issued.challenge);
+
+      const res = await fetch(`${DAEMON_URL}/api/disputes/statement`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          disputeId: dispute.id,
+          account,
+          role: stRole,
+          body: stBody,
+          evidence: stLinks
+            .split(/[\s,]+/)
+            .map((x) => x.trim())
+            .filter(Boolean),
+          challenge: issued.challenge,
+          signature,
+        }),
+      });
+      const body = await res.json();
+      if (!res.ok) throw new Error(body.error ?? "Could not file that statement.");
+      setStBody("");
+      setStLinks("");
+      setFiling(false);
+      onChanged();
+    } catch (e: any) {
+      setStError(String(e?.message ?? e));
+    } finally {
+      setStBusy(false);
+    }
+  }
+
+  const ruled = dispute.votes.length > 0;
   const seated = !!me?.arbiterId && dispute.panel.some((p) => p.id === me.arbiterId);
   const alreadyVoted =
     !!me?.handle && dispute.votes.some((v) => v.arbiter === me.handle);
@@ -452,8 +548,95 @@ function DisputeCard({ dispute, me, onChanged }: { dispute: Dispute; me: Me | nu
         </div>
       )}
 
+      {/* What each side says. Shown to everyone, not only the panel — a
+          record a reader cannot see is not a public record. */}
+      <div className="dsp-record">
+        <h4>
+          The record
+          {dispute.statements.length > 0 && <span className="dsp-count">{dispute.statements.length}</span>}
+        </h4>
+        {dispute.statements.length === 0 ? (
+          <p className="dsp-empty">
+            Only the account above has been heard from. Anyone with a Concordium account can answer it until the
+            first ruling is signed.
+          </p>
+        ) : (
+          dispute.statements.map((st) => (
+            <div key={st.id} className="dsp-stmt">
+              <div className="dsp-stmt-who">
+                <strong>{st.handle ?? st.account.slice(0, 10) + "…"}</strong>
+                <span className="dsp-role">claims to be the {st.role}</span>
+                <span className="dsp-acct">{st.account.slice(0, 12)}…</span>
+              </div>
+              <p>{st.body}</p>
+              {st.evidence.length > 0 && (
+                <ul className="dsp-ev">
+                  {st.evidence.map((u) => (
+                    <li key={u}>
+                      <a href={u} target="_blank" rel="noreferrer noopener">
+                        {u.length > 70 ? u.slice(0, 70) + "…" : u}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          ))
+        )}
+
+        {ruled ? (
+          <p className="dsp-empty">
+            The record closed when the first ruling was signed. A statement filed now would be read by some of the
+            panel and not others.
+          </p>
+        ) : dispute.status !== "voting" ? null : !filing ? (
+          <button className="dsp-btn ghost" onClick={() => setFiling(true)}>
+            Add your account of what happened
+          </button>
+        ) : (
+          <div className="dsp-file">
+            <div className="dsp-roles">
+              {(["contractor", "client", "witness"] as const).map((r) => (
+                <label key={r} data-on={stRole === r ? "yes" : "no"}>
+                  <input type="radio" name={`r-${dispute.id}`} checked={stRole === r} onChange={() => setStRole(r)} />
+                  <span>{r}</span>
+                </label>
+              ))}
+            </div>
+            <textarea
+              className="dsp-why"
+              placeholder="What happened, in your words. Name the acceptance criteria you think were or were not met."
+              value={stBody}
+              onChange={(e) => setStBody(e.target.value)}
+            />
+            <input
+              className="dsp-links"
+              placeholder="Links to evidence, separated by spaces (optional)"
+              value={stLinks}
+              onChange={(e) => setStLinks(e.target.value)}
+              spellCheck={false}
+            />
+            <div className="row">
+              <button className="dsp-btn" onClick={fileStatement} disabled={stBusy}>
+                {stBusy ? "Signing…" : "Sign and file"}
+              </button>
+              <button className="dsp-btn ghost" onClick={() => setFiling(false)} disabled={stBusy}>
+                Cancel
+              </button>
+            </div>
+            <p className="dsp-empty">
+              Signed by your Concordium account and published in full. Patron does not verify that you are who you
+              say you are — the role is your claim, and the panel weighs it.
+            </p>
+            {stError && <p className="dsp-error">{stError}</p>}
+          </div>
+        )}
+      </div>
+
       {canVote && (
         <div className="dsp-cast">
+          {/* The record, before the controls. An arbiter should read what
+              both sides said before they are shown three buttons. */}
           <h3>You are on this panel</h3>
           <p>Your ruling is signed by your Concordium account and published with your reasoning.</p>
           <div className="dsp-choices">

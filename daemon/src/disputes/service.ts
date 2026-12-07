@@ -299,6 +299,125 @@ export interface VoteResult {
  * is not a weaker vote — it is not a vote, because the whole claim of this
  * channel is that a ruling is attributable to a person who can be found.
  */
+// ── Statements ──────────────────────────────────────────────────────────────
+
+const ROLES = ["contractor", "client", "witness"] as const;
+
+/**
+ * File a signed statement on a dispute.
+ *
+ * Why this exists: a panel used to see one sentence — the one written by
+ * whoever raised the dispute — and then decided where the money went. The
+ * other party had no way onto the record at all. Three people ruling on an
+ * unanswered account is not a panel, it is an audience.
+ *
+ * Who may file: anyone who can sign with a Concordium account. Not restricted
+ * to the two parties, because Patron frequently does not know who they are —
+ * a dispute carries Arc addresses only when the caller supplied them, and the
+ * first real one carried neither. Rather than pretend to an authorisation it
+ * cannot perform, every statement is labelled with the account that signed it
+ * and the panel weighs it accordingly. A claimed `role` is the filer's claim,
+ * not Patron's finding, and the UI must say so.
+ *
+ * One per account per dispute. Not for tidiness: an unlimited channel lets the
+ * loudest party bury the other, which is the imbalance this is meant to fix.
+ */
+export async function fileStatement(input: {
+  disputeId: string;
+  account: string;
+  role: string;
+  body: string;
+  evidence?: unknown;
+  challenge: string;
+  signature: unknown;
+}): Promise<store.StatementRow> {
+  const dispute = store.getDispute(input.disputeId);
+  if (!dispute) throw new UserFacingError("no such dispute");
+
+  /*
+   * Closed once anyone has ruled. An arbiter who has already signed cannot
+   * unsee a statement filed afterwards, so late evidence would be decided on
+   * by some of the panel and not others — worse than no evidence at all.
+   */
+  if (store.votesFor(dispute.id).length > 0) {
+    throw new UserFacingError(
+      "Rulings have already been signed on this dispute, so the record is closed. A statement filed now " +
+        "would be read by some of the panel and not others.",
+    );
+  }
+  if (dispute.status !== "voting") {
+    throw new UserFacingError(`This dispute is ${dispute.status}. Statements can only be filed while it is open.`);
+  }
+
+  const role = String(input.role || "witness");
+  if (!(ROLES as readonly string[]).includes(role)) {
+    throw new UserFacingError(`Role must be one of: ${ROLES.join(", ")}.`);
+  }
+
+  const body = String(input.body ?? "").trim();
+  if (body.length < 20) {
+    throw new UserFacingError("A statement needs to say something. Write at least a sentence or two.");
+  }
+  if (body.length > 4000) throw new UserFacingError("That statement is too long (4000 characters max).");
+
+  /* Links only, and only http(s). A javascript: or data: URL rendered as a
+     link on a public page is a hole, and an arbiter clicking evidence should
+     not be the risky part of ruling. */
+  const evidence: string[] = [];
+  if (Array.isArray(input.evidence)) {
+    for (const raw of input.evidence.slice(0, 10)) {
+      const u = String(raw).trim();
+      if (!u) continue;
+      let parsed: URL;
+      try {
+        parsed = new URL(u);
+      } catch {
+        throw new UserFacingError(`"${u.slice(0, 60)}" is not a URL.`);
+      }
+      if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+        throw new UserFacingError("Evidence links must be http or https.");
+      }
+      evidence.push(parsed.toString());
+    }
+  }
+
+  /*
+   * Signature FIRST, before any lookup or write — the same order as the vote
+   * path and worker recovery. Checking anything else first would let someone
+   * probe the dispute by watching which error comes back.
+   */
+  const check = await concordium.verifySignedChallenge(input.account, input.signature as any, input.challenge);
+  if (check.verdict === "unknown") {
+    throw new UserFacingError(`Could not reach Concordium to check the signature: ${check.reasons.join("; ")}`);
+  }
+  if (check.verdict !== "verified") {
+    throw new UserFacingError(`Signature did not verify against ${input.account}: ${check.reasons.join("; ")}`);
+  }
+
+  if (store.statementCountByAccount(dispute.id, input.account) > 0) {
+    throw new UserFacingError(
+      "This account has already filed a statement on this dispute. One each — an unlimited channel lets one " +
+        "side bury the other, which is the imbalance this exists to fix.",
+    );
+  }
+
+  const worker = store.workersByConcordiumAccount(input.account)[0] ?? null;
+  const id = randomUUID();
+  store.insertStatement({
+    id,
+    disputeId: dispute.id,
+    account: input.account,
+    handle: worker?.handle ?? null,
+    role: role as store.StatementRole,
+    body,
+    evidence,
+    challenge: input.challenge,
+    signature: input.signature,
+  });
+
+  return store.statementsFor(dispute.id).find((x) => x.id === id)!;
+}
+
 export async function castVote(input: VoteInput): Promise<VoteResult> {
   const dispute = store.getDispute(input.disputeId);
   if (!dispute) throw new UserFacingError("no such dispute");
