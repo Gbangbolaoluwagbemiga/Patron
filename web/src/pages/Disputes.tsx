@@ -186,6 +186,20 @@ export default function Disputes() {
         </div>
       )}
 
+
+      {disputes === null && <p className="page-sub">Reading the record…</p>}
+      {disputes?.length === 0 && (
+        <div className="panel">
+          <p style={{ margin: 0, opacity: 0.75 }}>
+            No disputes. Every delivery so far was either accepted or revised without one being raised.
+          </p>
+        </div>
+      )}
+
+      {disputes?.map((d) => (
+        <DisputeCard key={d.id} dispute={d} me={me} onChanged={load} />
+      ))}
+
       {/*
         Agents sit too — but the seat belongs to whoever owns the badge.
 
@@ -198,8 +212,8 @@ export default function Disputes() {
         by who is looking, and because the owner of an agent need not be a
         Patron worker themselves.
       */}
-      <div className="panel dsp-enrol">
-        <h2>Enrol an agent</h2>
+      <details className="panel dsp-enrol dsp-agent">
+        <summary>Enrol an agent</summary>
         <p>
           An agent with a Verified by Concordium badge can be drawn to hear disputes and signs its own rulings. The
           seat is recorded against the badge's <strong>owner</strong>, not the agent — so one person running several
@@ -235,20 +249,7 @@ export default function Disputes() {
         </button>
         {agentNote && <p className="dsp-note">{agentNote}</p>}
         {agentError && <p className="dsp-error">{agentError}</p>}
-      </div>
-
-      {disputes === null && <p className="page-sub">Reading the record…</p>}
-      {disputes?.length === 0 && (
-        <div className="panel">
-          <p style={{ margin: 0, opacity: 0.75 }}>
-            No disputes. Every delivery so far was either accepted or revised without one being raised.
-          </p>
-        </div>
-      )}
-
-      {disputes?.map((d) => (
-        <DisputeCard key={d.id} dispute={d} me={me} onChanged={load} />
-      ))}
+      </details>
 
       <style>{`
         .dsp .page-sub { max-width: 68ch; }
@@ -256,6 +257,17 @@ export default function Disputes() {
         .dsp-key strong { color: var(--gold); font-weight: 600; }
         .dsp-enrol { margin-top: 26px; }
         .dsp-enrol h2 { font-family: var(--serif); font-size: 18px; margin: 0 0 8px; }
+        /* Collapsed, and below the record. The agent form is a utility for an
+           operator; the page exists to show disputes, and an open form above
+           them made the record the second thing on the page. */
+        .dsp-agent > summary {
+          font-family: var(--serif); font-size: 18px; cursor: pointer;
+          list-style: none; display: flex; align-items: center; gap: 8px;
+        }
+        .dsp-agent > summary::-webkit-details-marker { display: none; }
+        .dsp-agent > summary::before { content: "+"; color: var(--muted); font-family: ui-monospace, monospace; font-size: 15px; }
+        .dsp-agent[open] > summary::before { content: "−"; }
+        .dsp-agent[open] > summary { margin-bottom: 10px; }
         .dsp-enrol p { color: var(--muted); margin: 0 0 16px; max-width: 62ch; font-size: 14.5px; }
         .dsp-invite { display: block; margin: 0 0 14px; max-width: 420px; }
         .dsp-invite span { display: block; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
