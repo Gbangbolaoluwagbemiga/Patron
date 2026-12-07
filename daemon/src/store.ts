@@ -476,7 +476,7 @@ db.exec(`
     dispute_id TEXT NOT NULL,
     account TEXT NOT NULL,              -- the Concordium account that signed
     handle TEXT,                        -- display only, resolved when written
-    role TEXT NOT NULL,                 -- 'contractor' | 'client' | 'witness'
+    role TEXT NOT NULL,                 -- 'contractor' | 'client'
     body TEXT NOT NULL,
     evidence TEXT NOT NULL,             -- JSON array of URLs
     challenge TEXT NOT NULL,
@@ -1431,7 +1431,7 @@ export function insertVote(v: Omit<VoteRow, "castAt">): void {
   ).run(v.id, v.disputeId, v.arbiterId, v.verdict, v.reasoning, v.challenge, v.signature, Date.now());
 }
 
-export type StatementRole = "contractor" | "client" | "witness";
+export type StatementRole = "contractor" | "client";
 
 export interface StatementRow {
   id: string;

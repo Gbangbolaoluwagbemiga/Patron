@@ -301,7 +301,16 @@ export interface VoteResult {
  */
 // ── Statements ──────────────────────────────────────────────────────────────
 
-const ROLES = ["contractor", "client", "witness"] as const;
+/*
+ * Two roles, because there are two parties.
+ *
+ * A "witness" role was here briefly. Since anyone holding a Concordium
+ * account may file, it amounted to an open invitation for bystanders to weigh
+ * in on a dispute about other people's money — noise with the shape of
+ * fairness. Someone with something genuinely useful to add can still say so as
+ * one of the two sides, and the panel can see who signed it.
+ */
+const ROLES = ["contractor", "client"] as const;
 
 /**
  * File a signed statement on a dispute.
@@ -349,7 +358,9 @@ export async function fileStatement(input: {
     throw new UserFacingError(`This dispute is ${dispute.status}. Statements can only be filed while it is open.`);
   }
 
-  const role = String(input.role || "witness");
+  /* No default. A statement whose role we had to guess is a statement whose
+     role the filer never claimed, and the panel should not be shown a guess. */
+  const role = String(input.role ?? "").trim();
   if (!(ROLES as readonly string[]).includes(role)) {
     throw new UserFacingError(`Role must be one of: ${ROLES.join(", ")}.`);
   }

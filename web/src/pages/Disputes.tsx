@@ -31,7 +31,7 @@ interface Statement {
   id: string;
   account: string;
   handle: string | null;
-  role: "contractor" | "client" | "witness";
+  role: "contractor" | "client";
   body: string;
   evidence: string[];
   filedAt: string;
@@ -398,7 +398,7 @@ function DisputeCard({ dispute, me, onChanged }: { dispute: Dispute; me: Me | nu
      record and a party answering it are different people doing different
      things, and sharing a busy flag would disable one while the other works. */
   const [stBody, setStBody] = useState("");
-  const [stRole, setStRole] = useState<"contractor" | "client" | "witness">("contractor");
+  const [stRole, setStRole] = useState<"contractor" | "client">("contractor");
   const [stLinks, setStLinks] = useState("");
   const [stBusy, setStBusy] = useState(false);
   const [stError, setStError] = useState<string | null>(null);
@@ -596,7 +596,7 @@ function DisputeCard({ dispute, me, onChanged }: { dispute: Dispute; me: Me | nu
         ) : (
           <div className="dsp-file">
             <div className="dsp-roles">
-              {(["contractor", "client", "witness"] as const).map((r) => (
+              {(["contractor", "client"] as const).map((r) => (
                 <label key={r} data-on={stRole === r ? "yes" : "no"}>
                   <input type="radio" name={`r-${dispute.id}`} checked={stRole === r} onChange={() => setStRole(r)} />
                   <span>{r}</span>
