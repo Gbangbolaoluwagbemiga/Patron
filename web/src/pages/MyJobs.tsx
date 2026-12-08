@@ -56,8 +56,13 @@ const EVENT_COPY: Record<string, { icon: typeof IconScroll; label: string }> = {
   portfolio_verified: { icon: IconSearch, label: "Portfolio checked" },
   applicant_accepted: { icon: IconCheck, label: "Freelancer hired" },
   no_suitable_applicant: { icon: IconShrug, label: "Nobody cleared the bar" },
+  /* The delivery itself. Its absence was not cosmetic: the record went
+     straight from "Freelancer hired" to "Revision requested", so it read as
+     though Patron had reviewed work that was never submitted. */
+  work_submitted: { icon: IconScroll, label: "Work delivered" },
   work_approved: { icon: IconCheck, label: "Work accepted" },
   work_rejected: { icon: IconScroll, label: "Revision requested" },
+  revision_requested: { icon: IconScroll, label: "Revision requested" },
   escalated: { icon: IconShrug, label: "Escalated to a human arbiter" },
   escalated_to_human: { icon: IconShrug, label: "Escalated to a human arbiter" },
   dispute_resolved: { icon: IconGavel, label: "Arbiter ruled" },

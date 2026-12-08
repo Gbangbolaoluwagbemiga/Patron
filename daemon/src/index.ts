@@ -29,6 +29,7 @@ import * as store from "./store.js";
 import * as workers from "./workers/service.js";
 import * as telegram from "./workers/telegram.js";
 import { setLlmPausedUntil } from "./llm-status.js";
+import { setBroadcastSink, notifyAddress, notifyForEscrow } from "./notify.js";
 import { extractStatedBudget } from "./agent/BriefGenerator.js";
 
 const PORT = config.port;
@@ -67,6 +68,11 @@ function broadcast(event: AgentEvent) {
   const payload = `data: ${JSON.stringify(event)}\n\n`;
   for (const res of sseClients) res.write(payload);
 }
+
+/* Hand the notifier a way to push. Anything that happens to a person — in a
+   route, in a Telegram handler, or deep in the delivery path — now lights the
+   bell immediately instead of on the next poll. */
+setBroadcastSink((ev) => broadcast(ev as unknown as AgentEvent));
 
 // Patron's Gateway-backed treasury (MPC). Lazily created so the daemon still boots
 // (and /api/tasks etc. still work) if Circle env vars aren't set yet — only x402
@@ -426,63 +432,6 @@ function readBody(req: http.IncomingMessage): Promise<string> {
  *
  * Never throws: a notification failing must not fail the thing it is about.
  */
-/**
- * Notify whoever was hired for an escrow.
- *
- * The hire is read from the decision log, which is the one place recording
- * who was accepted for which job — the same lookup Telegram already used, so
- * no new bookkeeping, just a channel that works for everyone.
- */
-function notifyForEscrow(
-  escrowId: string,
-  n: { kind: string; title: string; body: string; href?: string },
-): void {
-  const hire = store
-    .listDecisions(300)
-    .find((d: any) => d.task_id === escrowId && d.type === "applicant_accepted" && d.target);
-  if (hire?.target) notifyAddress({ ...n, address: hire.target as string, escrowId });
-}
-
-function notifyAddress(input: {
-  address: string | null | undefined;
-  kind: string;
-  title: string;
-  body: string;
-  href?: string;
-  escrowId?: string;
-}): void {
-  const addr = input.address?.trim();
-  if (!addr) return;
-  try {
-    store.insertNotification({
-      id: randomUUID(),
-      address: addr,
-      kind: input.kind,
-      title: input.title,
-      body: input.body,
-      href: input.href ?? null,
-      escrowId: input.escrowId ?? null,
-    });
-  } catch (err) {
-    console.error("[notify] could not record:", err instanceof Error ? err.message : err);
-  }
-  /*
-   * Push it, so the bell lights up now rather than on the next 20s poll.
-   * The stream is public, so this carries no body — only the address it is
-   * for, which the page already knows about itself. The client refetches.
-   */
-  broadcast({
-    type: "notification",
-    message: input.title,
-    forAddress: addr.toLowerCase(),
-    escrowId: input.escrowId,
-    timestamp: Date.now(),
-  } as unknown as AgentEvent);
-
-  /* Telegram is now a bonus channel, not the channel. */
-  void telegram.notifyWorkerByAddress(addr, `${input.title}\n\n${input.body}`);
-}
-
 /** Where a notification sends someone to act. Overridable per deployment. */
 const SITE = (process.env.PATRON_WEB_URL?.trim() || "https://patron-guild.vercel.app").replace(/\/+$/, "");
 const DISPUTES_URL = `${SITE}/disputes`;

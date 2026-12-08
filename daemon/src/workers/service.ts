@@ -15,6 +15,7 @@
 
 import crypto from "node:crypto";
 import * as store from "../store.js";
+import * as notify from "../notify.js";
 import * as secureflow from "../web3/secureflow.js";
 import { createSignerFor } from "../circle/circleSigner.js";
 import { config } from "../config.js";
@@ -533,6 +534,53 @@ export async function submit(
     // already started — expected on every milestone after the first
   }
   const txHash = await secureflow.submitMilestone(BigInt(escrowId), BigInt(index), text, signer);
+
+  /*
+   * Put the delivery on the public record, and tell the client it arrived.
+   *
+   * Neither used to happen. The decision log recorded Patron REVIEWING work —
+   * work_approved, work_rejected — but never the work arriving, so the record
+   * read: hired, then revision requested, with nothing in between. Someone
+   * reading it concluded the contractor had never submitted and Patron had
+   * rejected thin air. The delivery was real; only the entry for it was
+   * missing, and an audit trail with the contractor's half left out is not an
+   * audit trail.
+   *
+   * Recorded AFTER the chain write, so the log cannot claim a delivery that
+   * never landed, and wrapped because a bookkeeping failure must not turn a
+   * successful submission into an error the freelancer sees.
+   */
+  try {
+    store.recordDecision({
+      id: crypto.randomUUID(),
+      taskId: escrowId,
+      type: "work_submitted",
+      reasoning:
+        `${worker.handle} delivered stage ${index + 1} of commission ${escrowId}: "${text}". ` +
+        `Submitted on chain in ${txHash}. Patron reviews it against the acceptance criteria next.`,
+      target: worker.walletAddress ?? undefined,
+      timestamp: Date.now(),
+    });
+  } catch (err) {
+    console.error("[submit] could not record the delivery:", err instanceof Error ? err.message : err);
+  }
+
+  try {
+    const client = notify.clientAddressFor(escrowId);
+    if (client) {
+      notify.notifyAddress({
+        address: client,
+        kind: "submitted",
+        escrowId,
+        href: `/jobs/${escrowId}`,
+        title: `${worker.handle} delivered commission ${escrowId}`,
+        body: `${text}\n\nPatron is reviewing it against the acceptance criteria now.`,
+      });
+    }
+  } catch (err) {
+    console.error("[submit] could not notify the client:", err instanceof Error ? err.message : err);
+  }
+
   return { txHash };
 }
 

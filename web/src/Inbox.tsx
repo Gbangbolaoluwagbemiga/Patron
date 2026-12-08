@@ -173,7 +173,24 @@ export default function Inbox({ collapsed }: { collapsed: boolean }) {
     }
   }
 
-  if (!workerId) return null;
+  /*
+   * Signed out, the bell used to disappear completely — and a missing bell is
+   * indistinguishable from a bell with nothing in it. Someone looking at a
+   * dispute they are a party to, not signed in on that browser, concluded
+   * Patron had never notified them; it had, into an inbox the page was not
+   * showing. Say so instead of rendering nothing.
+   */
+  if (!workerId) {
+    return (
+      <a className="inbox-btn inbox-signedout" href="/work" title="Sign in to see your notifications">
+        <span className="nav-link-icon" aria-hidden="true">
+          🔔
+        </span>
+        <span className="nav-link-label">Sign in for alerts</span>
+        {collapsed && <span className="nav-tip">Sign in to see your notifications</span>}
+      </a>
+    );
+  }
 
   return (
     <div className="inbox">
@@ -238,6 +255,8 @@ export default function Inbox({ collapsed }: { collapsed: boolean }) {
           color: var(--fg); font: inherit; padding: 9px 10px; border-radius: 10px;
         }
         .inbox-btn:hover { background: rgba(255,255,255,.05); }
+        .inbox-signedout { opacity: .55; text-decoration: none; }
+        .inbox-signedout:hover { opacity: 1; }
         .inbox-badge {
           margin-left: auto; min-width: 20px; text-align: center;
           background: var(--accent, #e3b23c); color: #11151f;
