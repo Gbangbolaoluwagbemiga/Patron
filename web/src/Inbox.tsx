@@ -39,6 +39,7 @@ export default function Inbox({ collapsed }: { collapsed: boolean }) {
   const [unread, setUnread] = useState(0);
   const [open, setOpen] = useState(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
+  const workerIdRef = useRef<string>("");
 
   /* Read the id on every poll, not once: signing in as another worker does
      not remount this component, and an inbox showing the previous person's
@@ -51,6 +52,7 @@ export default function Inbox({ collapsed }: { collapsed: boolean }) {
       /* private mode */
     }
     setWorkerId(id);
+    workerIdRef.current = id;
     if (!id) {
       setNotes([]);
       setUnread(0);
@@ -68,8 +70,38 @@ export default function Inbox({ collapsed }: { collapsed: boolean }) {
 
   useEffect(() => {
     void load();
-    const t = window.setInterval(() => void load(), 20_000);
-    return () => window.clearInterval(t);
+
+    /*
+     * Live, over the stream the app already keeps open.
+     *
+     * Polling every 20s meant "you were drawn onto a panel" could sit unseen
+     * for most of a minute, and the dispute record closes on the first
+     * ruling — so the one notification that is actually racing a deadline
+     * was the one delivered slowest. The daemon pushes only the address a
+     * notification is for; the body is fetched over the authenticated
+     * endpoint, so nothing private rides the public stream.
+     */
+    const es = new EventSource(`${DAEMON_URL}/events`);
+    es.onmessage = (e) => {
+      try {
+        const ev = JSON.parse(e.data);
+        if (ev?.type !== "notification") return;
+        const mine = (window.localStorage.getItem("patron.worker.id") ?? "") === workerIdRef.current;
+        if (!mine && workerIdRef.current) return;
+        void load();
+      } catch {
+        /* a malformed frame is not worth breaking the rail over */
+      }
+    };
+
+    /* A slow heartbeat still runs: EventSource can be dropped by a proxy
+       without firing onerror, and a bell that silently stops is worse than
+       one that is occasionally late. */
+    const t = window.setInterval(() => void load(), 60_000);
+    return () => {
+      es.close();
+      window.clearInterval(t);
+    };
   }, [load]);
 
   /* Click-away. A panel you cannot dismiss without finding the same button

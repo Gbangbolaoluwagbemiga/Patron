@@ -466,6 +466,19 @@ function notifyAddress(input: {
   } catch (err) {
     console.error("[notify] could not record:", err instanceof Error ? err.message : err);
   }
+  /*
+   * Push it, so the bell lights up now rather than on the next 20s poll.
+   * The stream is public, so this carries no body — only the address it is
+   * for, which the page already knows about itself. The client refetches.
+   */
+  broadcast({
+    type: "notification",
+    message: input.title,
+    forAddress: addr.toLowerCase(),
+    escrowId: input.escrowId,
+    timestamp: Date.now(),
+  } as unknown as AgentEvent);
+
   /* Telegram is now a bonus channel, not the channel. */
   void telegram.notifyWorkerByAddress(addr, `${input.title}\n\n${input.body}`);
 }
@@ -1702,6 +1715,31 @@ const server = http.createServer(async (req, res) => {
         });
         /* The client may be an agent with no worker row; Telegram still tries. */
         void telegram.notifyClientForEscrow(d.escrowId, openNote);
+
+        /*
+         * Tell the panel it IS the panel.
+         *
+         * Nothing did. Three arbiters were drawn by a block hash and then
+         * left to discover it by opening a page they had no reason to open.
+         * A panel that does not know it has been seated never rules, and the
+         * escrow stays locked while everyone waits for everyone else.
+         */
+        for (const arbiterId of d.panel) {
+          const a = store.getArbiter(arbiterId);
+          const w = a?.workerId ? store.getWorker(a.workerId) : null;
+          notifyAddress({
+            address: w?.walletAddress,
+            kind: "panel",
+            title: `You were drawn onto a dispute panel — commission ${d.escrowId}`,
+            body:
+              `You are one of three arbiters on this dispute. You were not chosen: the draw was seeded by ` +
+              `Concordium block ${(d.seedBlockHash ?? "").slice(0, 16)}…, and anyone can recompute it.\n\n` +
+              `Read both sides on the record, then rule and sign it with the Concordium account you proved. ` +
+              `Your reasoning is published beside the money.`,
+            href: "/disputes",
+            escrowId: d.escrowId,
+          });
+        }
       }
 
       return json(res, 200, d);
@@ -1738,6 +1776,40 @@ const server = http.createServer(async (req, res) => {
         challenge: String(b.challenge),
         signature: b.signature,
       });
+      /*
+       * A statement is only half a conversation until the other side knows
+       * it exists. Tell them, and tell the panel — they are the ones who
+       * have to read it before they rule, and the record closes the moment
+       * one of them signs.
+       */
+      {
+        const d = store.getDispute(st.disputeId);
+        if (d) {
+          const who = st.handle ?? st.role;
+          const other = st.role === "contractor" ? d.clientAddress : d.contractorAddress;
+          notifyAddress({
+            address: other,
+            kind: "dispute",
+            title: `The ${st.role} filed a statement on commission ${d.escrowId}`,
+            body: `"${st.body.slice(0, 400)}"\n\nYou can answer it until the first ruling is signed.`,
+            href: "/disputes",
+            escrowId: d.escrowId,
+          });
+          for (const arbiterId of d.panel) {
+            const a = store.getArbiter(arbiterId);
+            const w = a?.workerId ? store.getWorker(a.workerId) : null;
+            notifyAddress({
+              address: w?.walletAddress,
+              kind: "panel",
+              title: `New evidence on commission ${d.escrowId}`,
+              body: `${who} (the ${st.role}) added their account of what happened. Read it before you rule.`,
+              href: "/disputes",
+              escrowId: d.escrowId,
+            });
+          }
+        }
+      }
+
       return json(res, 200, st);
     } catch (err) {
       return json(res, 400, { error: clientError(err) });
