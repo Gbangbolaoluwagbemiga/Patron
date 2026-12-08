@@ -58,6 +58,11 @@ interface Dispute {
    * what is rendered, never what is permitted.
    */
   yourRole: "contractor" | "client" | "arbiter" | null;
+  /* Null on disputes raised before both sides were resolved from the hire
+     record and the escrow funder. Where they are unknown, NOBODY can file —
+     so the page must not promise an answer that cannot come. */
+  contractorAddress: string | null;
+  clientAddress: string | null;
 }
 
 interface Me {
@@ -460,6 +465,7 @@ function DisputeCard({ dispute, me, onChanged }: { dispute: Dispute; me: Me | nu
      sideOf() the write path enforces — so the button and the rule cannot
      drift apart the way they did when the UI guessed. */
   const isParty = dispute.yourRole === "contractor" || dispute.yourRole === "client";
+  const partiesKnown = !!(dispute.contractorAddress || dispute.clientAddress);
   const seated = !!me?.arbiterId && dispute.panel.some((p) => p.id === me.arbiterId);
   const alreadyVoted =
     !!me?.handle && dispute.votes.some((v) => v.arbiter === me.handle);
@@ -570,8 +576,9 @@ function DisputeCard({ dispute, me, onChanged }: { dispute: Dispute; me: Me | nu
         </h4>
         {dispute.statements.length === 0 ? (
           <p className="dsp-empty">
-            Only the account above has been heard from. The other party can answer it until the first ruling is
-            signed; nobody else can write to this record.
+            {partiesKnown
+              ? "Only the account above has been heard from. The other party can answer it until the first ruling is signed; nobody else can write to this record."
+              : "This dispute was raised before Patron recorded which addresses the two sides held, so it cannot tell a party from a passer-by here — and rather than let anyone write to the record, it lets nobody. The panel rules on the account above and the work itself."}
           </p>
         ) : (
           dispute.statements.map((st) => (
@@ -619,9 +626,11 @@ function DisputeCard({ dispute, me, onChanged }: { dispute: Dispute; me: Me | nu
           <p className="dsp-empty">
             {dispute.yourRole === "arbiter"
               ? "You are reading this as an arbiter. The record is for the two parties to write and for the panel to weigh — your part is the ruling below, with your reasoning."
-              : me?.known
-                ? "You are not the contractor or the client on this commission, so you can read this record but not write to it. A record a passer-by can add to is not evidence."
-                : "Sign in as the contractor or the client on this commission to add your account. Anyone can read the record; only the two parties can write to it."}
+              : !partiesKnown
+                ? "Nobody can write to this record: Patron does not know which addresses the two sides held on this commission, so it cannot tell a party from a passer-by."
+                : me?.known
+                  ? "You are not the contractor or the client on this commission, so you can read this record but not write to it. A record a passer-by can add to is not evidence."
+                  : "Sign in as the contractor or the client on this commission to add your account. Anyone can read the record; only the two parties can write to it."}
           </p>
         ) : !filing ? (
           <button className="dsp-btn ghost" onClick={() => setFiling(true)}>
