@@ -403,6 +403,10 @@ function readBody(req: http.IncomingMessage): Promise<string> {
   });
 }
 
+/** Where a notification sends someone to act. Overridable per deployment. */
+const SITE = (process.env.PATRON_WEB_URL?.trim() || "https://patron-guild.vercel.app").replace(/\/+$/, "");
+const DISPUTES_URL = `${SITE}/disputes`;
+
 const BOOTED_AT = Date.now();
 
 /**
@@ -1552,6 +1556,32 @@ const server = http.createServer(async (req, res) => {
             timestamp: Date.now(),
           }),
       );
+      /*
+       * Tell both sides. Nothing did.
+       *
+       * Patron messages a freelancer when they are hired, when work is
+       * approved, when a revision is wanted and when they are paid — and
+       * said nothing at all when their delivery went to a panel. That is the
+       * one moment with a CLOSING WINDOW: the record shuts the instant the
+       * first arbiter signs, so somebody who was not told has lost their
+       * chance to answer rather than merely been left uninformed.
+       *
+       * Fire-and-forget: a Telegram outage must not fail the dispute that
+       * was already raised.
+       */
+      {
+        const where = `\n\nAdd your account of what happened: ${DISPUTES_URL}`;
+        const openNote =
+          `⚖️ A dispute was raised on commission ${d.escrowId}.\n\n` +
+          `"${telegram.esc(d.reason)}"\n\n` +
+          `Three verified arbiters were drawn by a Concordium block hash — Patron does not pick them and does ` +
+          `not vote. The money stays locked until they report.\n\n` +
+          `⏳ You can put your side on the record until the FIRST ruling is signed. After that it closes.` +
+          where;
+        void telegram.notifyWorkerForEscrow(d.escrowId, openNote);
+        void telegram.notifyClientForEscrow(d.escrowId, openNote);
+      }
+
       return json(res, 200, d);
     } catch (err: any) {
       /*
@@ -1613,6 +1643,22 @@ const server = http.createServer(async (req, res) => {
           timestamp: Date.now(),
         }),
       );
+      /* The outcome, to both sides. A ruling nobody was told about is a
+         ruling the parties learn by refreshing a page they may never open. */
+      if (settled.outcome || settled.deadlocked) {
+        const esc = settled.dispute.escrowId;
+        const body = settled.outcome
+          ? `⚖️ The panel has ruled on commission ${esc}: ${settled.outcome.toUpperCase()}.\n\n` +
+            settled.rulings
+              .map((r) => `• ${telegram.esc(r.arbiter)} voted ${r.verdict} — "${telegram.esc(r.reasoning)}"`)
+              .join("\n") +
+            `\n\nEvery vote was signed by the Concordium account that arbiter proved. The full record: ${DISPUTES_URL}`
+          : `⚖️ The panel on commission ${esc} is deadlocked — no verdict has a majority. Patron will not break ` +
+            `a tie in a dispute over money it is holding, so the escrow stays locked. ${DISPUTES_URL}`;
+        void telegram.notifyWorkerForEscrow(esc, body);
+        void telegram.notifyClientForEscrow(esc, body);
+      }
+
       return json(res, 200, { tally: out.tally, outcome: settled.outcome, deadlocked: settled.deadlocked });
     } catch (err) {
       return json(res, 400, { error: clientError(err) });

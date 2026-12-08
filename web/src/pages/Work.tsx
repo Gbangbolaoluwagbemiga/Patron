@@ -525,6 +525,25 @@ export default function Work() {
                   #{m.escrowId} · {m.status}
                 </div>
 
+                {/* A dispute is the one state with a closing window, and this
+                    card was a dead end: it said "With a human arbiter" and
+                    offered no way to reach the panel. The record shuts the
+                    moment the first ruling is signed, so someone who cannot
+                    find it has not been delayed, they have been silenced. */}
+                {m.state === "disputed" && (
+                  <div className="keycard" style={{ marginTop: 12 }}>
+                    <b>This is with a panel of three verified arbiters.</b> Patron does not pick them and does not
+                    vote — they were drawn by a Concordium block hash. You can put your side of it on the record,
+                    with links to your evidence, <b>until the first ruling is signed</b>. After that the record
+                    closes.
+                    <br />
+                    <br />
+                    <a className="dsp-btn" href="/disputes" style={{ display: "inline-block" }}>
+                      Add your account of what happened →
+                    </a>
+                  </div>
+                )}
+
                 {m.state === "hired" &&
                   (submitFor === m.escrowId ? (
                     <div style={{ marginTop: 14 }}>
