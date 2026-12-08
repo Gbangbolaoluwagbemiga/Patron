@@ -92,6 +92,38 @@ async function api<T>(path: string, init?: RequestInit): Promise<T> {
   return body as T;
 }
 
+/**
+ * What counts as a deliverable link.
+ *
+ * The box said "paste a link to the file" and left out the part that decides
+ * whether you get paid: Patron does not store the deliverable, it OPENS it.
+ * It reads SVG source, image headers, a repo's README, and transcribes audio.
+ * So a link behind a login — a private Drive file, an Instagram post — comes
+ * back as a JavaScript shell, and the reviewer can see nothing.
+ *
+ * The reviewer already handles that case well (it marks the criteria
+ * unverified and asks for a readable copy rather than failing the work), but
+ * the freelancer has still lost a round trip for a reason nobody told them.
+ * Cheaper to say it here.
+ */
+function DeliverHint() {
+  return (
+    <p
+      style={{
+        color: "var(--muted)",
+        fontSize: 13,
+        lineHeight: 1.55,
+        margin: "8px 0 0",
+        maxWidth: "62ch",
+      }}
+    >
+      Patron <em>opens</em> what you link and reads it, so the link has to work without a login — a GitHub repo or
+      gist, a public Google Drive or Dropbox file, a deployed page, or a raw file URL. Private links and social
+      posts come back as an empty shell. No file to host? Paste the work straight into the box; text is read as-is.
+    </p>
+  );
+}
+
 export default function Work() {
   const [me, setMe] = useState<Me | null>(null);
   const [quests, setQuests] = useState<Quest[]>([]);
@@ -500,8 +532,9 @@ export default function Work() {
                         rows={3}
                         value={deliverable}
                         onChange={(e) => setDeliverable(e.target.value)}
-                        placeholder="Describe what you're delivering and paste a link to the file."
+                        placeholder="What you made, and a link to it."
                       />
+                      <DeliverHint />
                       <div className="post-quest-fields">
                         <button onClick={() => void submitWork(m.escrowId)} disabled={busy || !deliverable.trim()}>
                           {busy ? "Sending…" : "Send work →"}
@@ -621,8 +654,9 @@ export default function Work() {
                       rows={3}
                       value={deliverable}
                       onChange={(e) => setDeliverable(e.target.value)}
-                      placeholder="Describe what you're delivering and paste a link to the file."
+                      placeholder="What you made, and a link to it."
                     />
+                    <DeliverHint />
                     <div className="post-quest-fields">
                       <button onClick={() => void submitWork(q.escrowId)} disabled={busy || !deliverable.trim()}>
                         {busy ? "Sending…" : "Send work →"}
