@@ -286,6 +286,24 @@ export async function raiseDispute(
     input.escrowId,
   );
 
+  /*
+   * Tell the REST of the app the job is in dispute.
+   *
+   * The dispute lived only in its own table, so every surface that branches
+   * on the TASK's state still read "hired": the contractor's own page went on
+   * offering "send your work" for a job three arbiters were ruling on, and
+   * the poller went on auto-reviewing it. The server refuses the delivery,
+   * but a UI that invites an action the server will reject has not been told
+   * anything — and the refusal is not the design, it is the backstop.
+   *
+   * Cleared again in settle(), so a resolved dispute does not strand the job
+   * in a state the poller deliberately skips.
+   */
+  const task = store.getTaskByEscrow(input.escrowId);
+  if (task && task.status !== "disputed") {
+    store.updateTaskStatus(task.id, "disputed", input.escrowId);
+  }
+
   return dispute;
 }
 
@@ -575,6 +593,16 @@ export function settle(
   }
 
   store.resolveDisputeRow(dispute.id, t.outcome);
+
+  /*
+   * Hand the job back to the normal pipeline. A task left at "disputed" after
+   * the panel has reported is a job nothing will ever pick up again — the
+   * poller skips disputed rows by design.
+   */
+  const settledTask = store.getTaskByEscrow(dispute.escrowId);
+  if (settledTask && settledTask.status === "disputed") {
+    store.updateTaskStatus(settledTask.id, "active", dispute.escrowId);
+  }
 
   onDecision?.(
     `Dispute ${dispute.id} on escrow ${dispute.escrowId} milestone ${dispute.milestoneIndex} resolved: ` +

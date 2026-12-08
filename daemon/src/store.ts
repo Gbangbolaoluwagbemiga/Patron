@@ -510,6 +510,29 @@ function repairOnce(name: string, run: () => void): void {
 /* Now that `arbiters` exists. See the note beside the other migrations. */
 addArbiterKindColumns();
 
+/**
+ * A task with an open dispute IS disputed.
+ *
+ * These are two tables and nothing kept them agreeing: a dispute could be
+ * open for hours while the task row still said "active", so the contractor's
+ * page offered "send your work" on a job a panel was ruling on, and the
+ * poller kept auto-reviewing it. raiseDispute now sets it, but rows raised
+ * before that change — and any future drift — are reconciled here, on every
+ * boot, because an invariant that only holds for new rows is not an
+ * invariant.
+ */
+function reconcileDisputedTasks() {
+  const r = db
+    .prepare(
+      `UPDATE tasks SET status = 'disputed'
+        WHERE status NOT IN ('disputed','cancelled','refunded','completed')
+          AND escrow_id IN (SELECT escrow_id FROM disputes WHERE status = 'voting')`,
+    )
+    .run();
+  if (r.changes > 0) console.log(`[store] marked ${r.changes} task(s) disputed to match an open dispute`);
+}
+reconcileDisputedTasks();
+
 // ── Repair of rows written by three now-fixed bugs ──────────────────────────
 // Both fixes above stop BAD rows being written from here on, but a database
 // that already has them (including the deployed one, which sits on a
