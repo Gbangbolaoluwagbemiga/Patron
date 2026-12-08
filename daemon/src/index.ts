@@ -1809,6 +1809,123 @@ const server = http.createServer(async (req, res) => {
    * what it is given and sends it back to be checked against a fresh
    * construction of the same thing.
    */
+  /* ── Removing an arbiter ───────────────────────────────────────────────
+     The pool removes its own. Patron is not in this loop at all: an agent
+     able to unseat the judges of disputes over money it holds has taken
+     back the power the panel exists to give away. */
+
+  if (req.method === "GET" && url.pathname === "/api/arbiter/removals") {
+    return json(res, 200, {
+      removals: store.listRemovals(50).map((r) => {
+        const t = disputes.tallyRemoval(r.id);
+        const accused = store.getArbiter(r.arbiterId);
+        return {
+          id: r.id,
+          arbiterId: r.arbiterId,
+          arbiter: accused?.handle ?? r.arbiterId,
+          arbiterActive: !!accused?.active,
+          openedBy: store.getArbiter(r.openedBy)?.handle ?? r.openedBy,
+          reason: r.reason,
+          status: r.status,
+          support: t.support,
+          against: t.against,
+          eligible: t.eligible,
+          needed: t.needed,
+          openedAt: new Date(r.openedAt).toISOString(),
+          resolvedAt: r.resolvedAt ? new Date(r.resolvedAt).toISOString() : null,
+          votes: store.removalVotesFor(r.id).map((v) => ({
+            voter: store.getArbiter(v.voterId)?.handle ?? v.voterId,
+            support: v.support,
+            reasoning: v.reasoning,
+            at: new Date(v.castAt).toISOString(),
+          })),
+        };
+      }),
+    });
+  }
+
+  if (req.method === "POST" && url.pathname === "/api/arbiter/removals") {
+    try {
+      const b = JSON.parse(await readBody(req)) as Record<string, any>;
+      const r = disputes.openRemoval({
+        moverId: String(b.moverId ?? ""),
+        arbiterId: String(b.arbiterId ?? ""),
+        reason: String(b.reason ?? ""),
+      });
+      store.recordDecision({
+        id: randomUUID(),
+        taskId: "",
+        type: "arbiter_removal_opened",
+        reasoning:
+          `${store.getArbiter(r.openedBy)?.handle ?? r.openedBy} moved to remove ` +
+          `${store.getArbiter(r.arbiterId)?.handle ?? r.arbiterId} from the arbiter pool: "${r.reason}". ` +
+          `The other arbiters decide; Patron has no vote and cannot unseat anyone.`,
+        timestamp: Date.now(),
+      });
+      return json(res, 200, r);
+    } catch (err) {
+      return json(res, 400, { error: clientError(err) });
+    }
+  }
+
+  /* The exact text to sign, served rather than rebuilt in the browser — the
+     same reason as the ruling message: two copies of a format drift. */
+  if (req.method === "POST" && url.pathname === "/api/arbiter/removals/message") {
+    try {
+      const b = JSON.parse(await readBody(req)) as Record<string, any>;
+      return json(res, 200, {
+        message: disputes.removalMessage(String(b.removalId ?? ""), !!b.support, String(b.challenge ?? "")),
+      });
+    } catch (err) {
+      return json(res, 500, { error: clientError(err) });
+    }
+  }
+
+  if (req.method === "POST" && url.pathname === "/api/arbiter/removals/vote") {
+    try {
+      const b = JSON.parse(await readBody(req)) as Record<string, any>;
+      const out = await disputes.voteOnRemoval({
+        removalId: String(b.removalId ?? ""),
+        voterId: String(b.voterId ?? ""),
+        support: !!b.support,
+        reasoning: String(b.reasoning ?? ""),
+        challenge: String(b.challenge ?? ""),
+        signature: b.signature,
+      });
+      if (out.removal.status !== "open") {
+        const accused = store.getArbiter(out.removal.arbiterId);
+        store.recordDecision({
+          id: randomUUID(),
+          taskId: "",
+          type: "arbiter_removal_resolved",
+          reasoning:
+            `Motion to remove ${accused?.handle ?? out.removal.arbiterId} ` +
+            `${out.carried ? "CARRIED" : "was REJECTED"}: ${out.support} to remove, ${out.against} to keep, ` +
+            `of ${out.eligible} eligible arbiters (${out.needed} needed). Every vote signed by a Concordium ` +
+            `account. Patron had no vote.` +
+            (out.vacated.length
+              ? ` Open disputes left a seat short and needing a fresh draw: ${out.vacated.join(", ")}.`
+              : ""),
+          timestamp: Date.now(),
+        });
+        /* Tell the pool. A seat changing hands is everyone's business. */
+        for (const a of store.listArbiters(true)) {
+          const w = a.workerId ? store.getWorker(a.workerId) : null;
+          notifyAddress({
+            address: w?.walletAddress,
+            kind: "panel",
+            title: `Arbiter motion ${out.carried ? "carried" : "rejected"}: ${accused?.handle ?? ""}`,
+            body: `${out.support} to remove, ${out.against} to keep, of ${out.eligible} eligible.`,
+            href: "/disputes",
+          });
+        }
+      }
+      return json(res, 200, out);
+    } catch (err) {
+      return json(res, 400, { error: clientError(err) });
+    }
+  }
+
   if (req.method === "POST" && url.pathname === "/api/disputes/vote/message") {
     try {
       const b = JSON.parse(await readBody(req)) as Record<string, any>;

@@ -656,3 +656,227 @@ export function settle(
 
 export { DEFAULT_SPLIT_BPS, NotEnoughArbiters, PANEL_SIZE, splitShareBps, tally, voteMessage };
 export type { Verdict };
+
+// ── Removing an arbiter ─────────────────────────────────────────────────────
+
+/**
+ * How many of the eligible must agree to unseat someone.
+ *
+ * A strict majority of the arbiters who are NOT the accused. Unanimity would
+ * give the accused's one ally a veto; a plurality would let a motion carry on
+ * fewer votes than it takes to decide a dispute, which would make the seat
+ * easier to lose than a case is to win.
+ */
+export function removalThreshold(eligible: number): number {
+  return Math.floor(eligible / 2) + 1;
+}
+
+/** Everyone entitled to rule on this motion: active arbiters, minus the accused. */
+export function eligibleVoters(accusedId: string): store.ArbiterRow[] {
+  return store.listArbiters(true).filter((a) => a.id !== accusedId);
+}
+
+/** The text a voter signs. The seat and the direction are both in it. */
+export function removalMessage(
+  removalId: string,
+  support: boolean,
+  challenge: string,
+): string {
+  return [
+    `Patron arbiter removal`,
+    `motion: ${removalId}`,
+    `vote: ${support ? "REMOVE" : "KEEP"}`,
+    `challenge: ${challenge}`,
+  ].join("\n");
+}
+
+/**
+ * Open a motion to remove an arbiter.
+ *
+ * Only a seated arbiter may move one. Not because outsiders have no standing
+ * — the parties to a dispute have the most — but because a motion anyone can
+ * open is a motion anyone can spam, and an arbiter buried under motions is
+ * removed in practice whatever the votes say. Parties who believe a seat is
+ * corrupt say so in their statement, on the record, where a panel reads it.
+ */
+export function openRemoval(input: {
+  moverId: string;
+  arbiterId: string;
+  reason: string;
+}): store.RemovalRow {
+  const mover = store.getArbiter(input.moverId);
+  if (!mover || !mover.active) throw new UserFacingError("Only a seated arbiter can open a removal motion.");
+
+  const accused = store.getArbiter(input.arbiterId);
+  if (!accused) throw new UserFacingError("No such arbiter.");
+  if (!accused.active) throw new UserFacingError("That arbiter has already been removed.");
+  if (accused.id === mover.id) {
+    throw new UserFacingError("You cannot open a motion against your own seat. Ask another arbiter to move it.");
+  }
+
+  const reason = input.reason.trim();
+  if (reason.length < 30) {
+    throw new UserFacingError(
+      "A removal motion needs a stated reason of at least a sentence or two. It is published with your name on it.",
+    );
+  }
+  if (reason.length > 2000) throw new UserFacingError("That reason is too long (2000 characters max).");
+
+  if (store.openRemovalFor(accused.id)) {
+    throw new UserFacingError("There is already an open motion against that arbiter.");
+  }
+
+  /*
+   * A pool that can be emptied by its own majority is a pool that can be
+   * captured: two arbiters could remove the third, then each other, and the
+   * next dispute would have nobody to hear it. A motion that would leave
+   * fewer seats than a panel needs cannot be opened at all.
+   */
+  const remaining = store.listArbiters(true).length - 1;
+  if (remaining < PANEL_SIZE) {
+    throw new UserFacingError(
+      `Removing this arbiter would leave ${remaining} seat(s), and a panel needs ${PANEL_SIZE}. ` +
+        `Enrol more arbiters first — a pool that can be emptied by its own vote can be captured by it.`,
+    );
+  }
+
+  const id = randomUUID();
+  store.insertRemoval({ id, arbiterId: accused.id, openedBy: mover.id, reason });
+  return store.getRemoval(id)!;
+}
+
+export interface RemovalOutcome {
+  removal: store.RemovalRow;
+  support: number;
+  against: number;
+  eligible: number;
+  needed: number;
+  carried: boolean;
+  /** Disputes this arbiter was still seated on and had not ruled in. */
+  vacated: string[];
+}
+
+/**
+ * Rule on a motion, signed.
+ *
+ * Signed for the same reason a dispute ruling is: taking someone's seat away
+ * is a decision with consequences for them, and an unsigned one is a decision
+ * nobody can be held to.
+ */
+export async function voteOnRemoval(input: {
+  removalId: string;
+  voterId: string;
+  support: boolean;
+  reasoning: string;
+  challenge: string;
+  signature: unknown;
+}): Promise<RemovalOutcome> {
+  const removal = store.getRemoval(input.removalId);
+  if (!removal) throw new UserFacingError("No such motion.");
+  if (removal.status !== "open") throw new UserFacingError(`That motion is already ${removal.status}.`);
+
+  const voter = store.getArbiter(input.voterId);
+  if (!voter || !voter.active) throw new UserFacingError("Only a seated arbiter can rule on a removal motion.");
+  if (voter.id === removal.arbiterId) {
+    throw new UserFacingError("You cannot vote on a motion about your own seat.");
+  }
+  if (input.reasoning.trim().length < 15) {
+    throw new UserFacingError("Say why. It goes on the public record beside the motion.");
+  }
+
+  const message = removalMessage(removal.id, input.support, input.challenge);
+  const check = await concordium.verifySignedChallenge(
+    voter.signingAccount,
+    input.signature as any,
+    input.challenge,
+    message,
+  );
+  if (check.verdict === "unknown") {
+    throw new UserFacingError(`Could not reach Concordium to check the signature: ${check.reasons.join("; ")}`);
+  }
+  if (check.verdict !== "verified") {
+    throw new UserFacingError(`Signature did not verify against ${voter.signingAccount}: ${check.reasons.join("; ")}`);
+  }
+
+  store.insertRemovalVote({
+    id: randomUUID(),
+    removalId: removal.id,
+    voterId: voter.id,
+    support: input.support,
+    reasoning: input.reasoning.trim(),
+    challenge: input.challenge,
+    signature: JSON.stringify({ message, signature: input.signature }),
+  });
+
+  return tallyRemoval(removal.id);
+}
+
+/**
+ * Count a motion and act on it.
+ *
+ * Eligibility is counted at tally time, not when the motion opened: arbiters
+ * enrol and leave, and a threshold frozen at opening could be met by a pool
+ * that no longer exists.
+ */
+export function tallyRemoval(removalId: string): RemovalOutcome {
+  const removal = store.getRemoval(removalId);
+  if (!removal) throw new UserFacingError("No such motion.");
+
+  const votes = store.removalVotesFor(removal.id);
+  const eligible = eligibleVoters(removal.arbiterId);
+  const eligibleIds = new Set(eligible.map((a) => a.id));
+  /* Votes from seats that have since been removed do not count. */
+  const counted = votes.filter((v) => eligibleIds.has(v.voterId));
+  const support = counted.filter((v) => v.support).length;
+  const against = counted.length - support;
+  const needed = removalThreshold(eligible.length);
+
+  const base: RemovalOutcome = {
+    removal,
+    support,
+    against,
+    eligible: eligible.length,
+    needed,
+    carried: false,
+    vacated: [],
+  };
+
+  if (removal.status !== "open") return { ...base, carried: removal.status === "carried" };
+
+  /* Decided as soon as the result cannot change, in either direction. */
+  if (support >= needed) {
+    store.deactivateArbiter(removal.arbiterId);
+    store.closeRemoval(removal.id, "carried");
+    return { ...base, removal: store.getRemoval(removal.id)!, carried: true, vacated: vacateOpenSeats(removal.arbiterId) };
+  }
+  if (against > eligible.length - needed) {
+    store.closeRemoval(removal.id, "rejected");
+    return { ...base, removal: store.getRemoval(removal.id)! };
+  }
+  return base;
+}
+
+/**
+ * A removed arbiter's unfilled seats.
+ *
+ * Rulings they already signed stand: they were cast while the pool trusted
+ * them, the parties argued their case to that panel, and re-running decided
+ * disputes because an arbiter later fell out of favour would make every
+ * settled outcome provisional.
+ *
+ * What cannot stand is an OPEN dispute waiting on a vote that will never
+ * come. Those seats are reported so the dispute can be re-drawn, and the
+ * handles are returned rather than silently patched, because quietly
+ * changing who is on a panel is the thing the block-hash draw exists to
+ * prevent.
+ */
+function vacateOpenSeats(arbiterId: string): string[] {
+  const open: string[] = [];
+  for (const d of store.listDisputes(200)) {
+    if (d.status !== "voting") continue;
+    if (!d.panel.includes(arbiterId)) continue;
+    const ruled = store.votesFor(d.id).some((v) => v.arbiterId === arbiterId);
+    if (!ruled) open.push(d.escrowId);
+  }
+  return open;
+}

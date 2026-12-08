@@ -413,6 +413,52 @@ db.exec(`
   CREATE UNIQUE INDEX IF NOT EXISTS arbiters_account ON arbiters (concordium_account);
 
   /*
+   * Removing an arbiter, by the people who sit beside them.
+   *
+   * A seat that can only be granted is a seat nobody can lose, and an arbiter
+   * who starts ruling for whoever pays them is then a permanent fixture of a
+   * system whose whole claim is that no single party decides. Patron must not
+   * be the one to remove them either — an agent that can unseat the judges of
+   * disputes over money it holds has simply moved the power it was supposed
+   * to have given away.
+   *
+   * So the pool removes its own: any seated arbiter may open a motion, every
+   * OTHER arbiter may rule on it, and a majority of those eligible carries.
+   * The accused never votes on their own motion.
+   *
+   * Removal sets arbiters.active = 0 rather than deleting the row. Their past
+   * rulings stay on the public record with their name on them: a record that
+   * edits itself when someone falls out of favour is not a record.
+   */
+  CREATE TABLE IF NOT EXISTS arbiter_removals (
+    id TEXT PRIMARY KEY,
+    arbiter_id TEXT NOT NULL,           -- the seat in question
+    opened_by TEXT NOT NULL,            -- arbiter id of the mover
+    reason TEXT NOT NULL,
+    status TEXT NOT NULL,               -- 'open' | 'carried' | 'rejected'
+    opened_at INTEGER NOT NULL,
+    resolved_at INTEGER
+  );
+  CREATE INDEX IF NOT EXISTS arbiter_removals_arbiter ON arbiter_removals (arbiter_id);
+  /* One OPEN motion per arbiter at a time: re-opening until it passes is how
+     a majority requirement becomes a formality. */
+  CREATE UNIQUE INDEX IF NOT EXISTS arbiter_removals_one_open
+    ON arbiter_removals (arbiter_id) WHERE status = 'open';
+
+  CREATE TABLE IF NOT EXISTS arbiter_removal_votes (
+    id TEXT PRIMARY KEY,
+    removal_id TEXT NOT NULL,
+    voter_id TEXT NOT NULL,             -- arbiter id
+    support INTEGER NOT NULL,           -- 1 remove, 0 keep
+    reasoning TEXT NOT NULL,
+    challenge TEXT NOT NULL,
+    signature TEXT NOT NULL,            -- JSON, as the wallet returned it
+    cast_at INTEGER NOT NULL
+  );
+  CREATE UNIQUE INDEX IF NOT EXISTS arbiter_removal_votes_one_each
+    ON arbiter_removal_votes (removal_id, voter_id);
+
+  /*
    * Invites.
    *
    * Enrolment used to be open to anyone holding a proved identity, on the
@@ -1445,6 +1491,103 @@ export function arbiterByAccount(account: string): ArbiterRow | null {
 export function getArbiter(id: string): ArbiterRow | null {
   const r = db.prepare(`SELECT * FROM arbiters WHERE id = ?`).get(id) as any;
   return r ? toArbiter(r) : null;
+}
+
+export interface RemovalRow {
+  id: string;
+  arbiterId: string;
+  openedBy: string;
+  reason: string;
+  status: "open" | "carried" | "rejected";
+  openedAt: number;
+  resolvedAt: number | null;
+}
+
+export interface RemovalVoteRow {
+  id: string;
+  removalId: string;
+  voterId: string;
+  support: boolean;
+  reasoning: string;
+  castAt: number;
+}
+
+function toRemoval(r: any): RemovalRow {
+  return {
+    id: r.id,
+    arbiterId: r.arbiter_id,
+    openedBy: r.opened_by,
+    reason: r.reason,
+    status: r.status,
+    openedAt: r.opened_at,
+    resolvedAt: r.resolved_at ?? null,
+  };
+}
+
+export function insertRemoval(r: Omit<RemovalRow, "openedAt" | "resolvedAt" | "status">): void {
+  db.prepare(
+    `INSERT INTO arbiter_removals (id, arbiter_id, opened_by, reason, status, opened_at)
+     VALUES (?, ?, ?, ?, 'open', ?)`,
+  ).run(r.id, r.arbiterId, r.openedBy, r.reason, Date.now());
+}
+
+export function getRemoval(id: string): RemovalRow | null {
+  const r = db.prepare(`SELECT * FROM arbiter_removals WHERE id = ?`).get(id) as any;
+  return r ? toRemoval(r) : null;
+}
+
+export function openRemovalFor(arbiterId: string): RemovalRow | null {
+  const r = db
+    .prepare(`SELECT * FROM arbiter_removals WHERE arbiter_id = ? AND status = 'open'`)
+    .get(arbiterId) as any;
+  return r ? toRemoval(r) : null;
+}
+
+export function listRemovals(limit = 50): RemovalRow[] {
+  return (
+    db.prepare(`SELECT * FROM arbiter_removals ORDER BY opened_at DESC LIMIT ?`).all(limit) as any[]
+  ).map(toRemoval);
+}
+
+export function closeRemoval(id: string, status: "carried" | "rejected"): void {
+  db.prepare(`UPDATE arbiter_removals SET status = ?, resolved_at = ? WHERE id = ? AND status = 'open'`)
+    .run(status, Date.now(), id);
+}
+
+export function insertRemovalVote(v: {
+  id: string;
+  removalId: string;
+  voterId: string;
+  support: boolean;
+  reasoning: string;
+  challenge: string;
+  signature: string;
+}): void {
+  /* The unique index refuses a second vote from the same seat, loudly. */
+  db.prepare(
+    `INSERT INTO arbiter_removal_votes (id, removal_id, voter_id, support, reasoning, challenge, signature, cast_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+  ).run(v.id, v.removalId, v.voterId, v.support ? 1 : 0, v.reasoning, v.challenge, v.signature, Date.now());
+}
+
+export function removalVotesFor(removalId: string): RemovalVoteRow[] {
+  return (
+    db
+      .prepare(`SELECT * FROM arbiter_removal_votes WHERE removal_id = ? ORDER BY cast_at ASC`)
+      .all(removalId) as any[]
+  ).map((r) => ({
+    id: r.id,
+    removalId: r.removal_id,
+    voterId: r.voter_id,
+    support: !!r.support,
+    reasoning: r.reasoning,
+    castAt: r.cast_at,
+  }));
+}
+
+/** Take the seat away. The row stays, so their past rulings keep their name. */
+export function deactivateArbiter(id: string): void {
+  db.prepare(`UPDATE arbiters SET active = 0 WHERE id = ?`).run(id);
 }
 
 export function listArbiters(activeOnly = true): ArbiterRow[] {

@@ -70,6 +70,21 @@ interface Dispute {
   clientAddress: string | null;
 }
 
+interface Removal {
+  id: string;
+  arbiterId: string;
+  arbiter: string;
+  arbiterActive: boolean;
+  openedBy: string;
+  reason: string;
+  status: "open" | "carried" | "rejected";
+  support: number;
+  against: number;
+  eligible: number;
+  needed: number;
+  votes: { voter: string; support: boolean; reasoning: string; at: string }[];
+}
+
 interface Me {
   known: boolean;
   eligible: boolean;
@@ -91,6 +106,8 @@ const VERDICTS: { key: Verdict; label: string; blurb: string }[] = [
 
 export default function Disputes() {
   const [disputes, setDisputes] = useState<Dispute[] | null>(null);
+  const [arbiters, setArbiters] = useState<{ id: string; handle: string }[]>([]);
+  const [removals, setRemovals] = useState<Removal[]>([]);
   const [me, setMe] = useState<Me | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [inviteCode, setInviteCode] = useState("");
@@ -112,6 +129,17 @@ export default function Disputes() {
       setDisputes(d.disputes ?? []);
     } catch {
       setDisputes([]);
+    }
+    try {
+      const [as_, rs] = await Promise.all([
+        (await fetch(`${DAEMON_URL}/api/arbiters`)).json(),
+        (await fetch(`${DAEMON_URL}/api/arbiter/removals`)).json(),
+      ]);
+      setArbiters(as_.arbiters ?? []);
+      setRemovals(rs.removals ?? []);
+    } catch {
+      /* The pool and its motions are extra context; failing to read them
+         must not blank the disputes, which are the point of the page. */
     }
     if (workerId) {
       try {
@@ -235,6 +263,27 @@ export default function Disputes() {
       {disputes?.map((d) => (
         <DisputeCard key={d.id} dispute={d} me={me} onChanged={load} />
       ))}
+
+      {/*
+        Taking a seat away.
+
+        A seat that can only be granted is a seat nobody can lose, and an
+        arbiter who starts ruling for whoever pays them would then be a
+        permanent fixture of a system whose entire claim is that no single
+        party decides. Patron must not be the one to remove them either: an
+        agent that can unseat the judges of disputes over money it holds has
+        simply taken back the power the panel exists to give away.
+
+        So the pool removes its own — any seated arbiter moves, every other
+        arbiter rules, a majority of the eligible carries, and the accused
+        never votes on their own motion.
+      */}
+      <RemovalBoard
+        arbiters={arbiters}
+        removals={removals}
+        me={me}
+        onChanged={load}
+      />
 
       {/*
         Agents sit too — but the seat belongs to whoever owns the badge.
@@ -383,6 +432,22 @@ export default function Disputes() {
         .dsp-vote-who { font-size: 13.5px; color: var(--text); font-weight: 600; }
         .dsp-vote-why { font-size: 14px; color: var(--muted); margin: 4px 0 0; line-height: 1.55; }
         .dsp-vote-share { font-weight: 400; color: var(--muted); }
+        /* The removal board. Deliberately plain: who judges is a fact to be
+           read, not a feature to be sold. */
+        .dsp-removals { margin-top: 28px; }
+        .dsp-removals h2 { font-family: var(--serif); font-size: 19px; margin: 0 0 8px; }
+        .dsp-motion {
+          margin: 16px 0 0; padding: 14px 16px;
+          border: 1px solid var(--gold); border-radius: var(--radius-sm);
+          background: color-mix(in srgb, var(--gold) 6%, transparent);
+        }
+        .dsp-move { margin-top: 18px; }
+        .dsp-move summary { cursor: pointer; font-size: 14px; color: var(--gold); }
+        .dsp-move select {
+          width: 100%; margin: 10px 0; font: inherit; font-size: 14px;
+          padding: 10px 12px; border-radius: var(--radius-sm);
+          border: 1px solid var(--border); background: var(--surface); color: var(--text);
+        }
         /* The divisor a split needs. */
         .dsp-split {
           margin: 0 0 14px; padding: 12px 14px;
@@ -889,6 +954,224 @@ function DisputeCard({ dispute, me, onChanged }: { dispute: Dispute; me: Me | nu
         )}
         </>
       )}
+    </div>
+  );
+}
+
+/**
+ * The removal board: who sits, and any motion to change that.
+ *
+ * Visible to everyone, like the rest of the record — who judges disputes is
+ * exactly the kind of thing that should not be decided out of sight. Only
+ * seated arbiters can act on it, and the server enforces that independently;
+ * this only decides what is rendered.
+ */
+function RemovalBoard({
+  arbiters,
+  removals,
+  me,
+  onChanged,
+}: {
+  arbiters: { id: string; handle: string }[];
+  removals: Removal[];
+  me: Me | null;
+  onChanged: () => void;
+}) {
+  const [target, setTarget] = useState("");
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const seated = !!me?.arbiterId;
+  const open = removals.filter((r) => r.status === "open");
+  const past = removals.filter((r) => r.status !== "open");
+
+  async function move() {
+    setError(null);
+    setBusy(true);
+    try {
+      const res = await fetch(`${DAEMON_URL}/api/arbiter/removals`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ moverId: me?.arbiterId, arbiterId: target, reason }),
+      });
+      const b = await res.json();
+      if (!res.ok) throw new Error(b.error ?? "The motion was not opened.");
+      setTarget("");
+      setReason("");
+      onChanged();
+    } catch (e: any) {
+      setError(String(e?.message ?? e));
+    }
+    setBusy(false);
+  }
+
+  return (
+    <div className="panel dsp-removals">
+      <h2>The pool, and who may leave it</h2>
+      <p className="dsp-empty">
+        {arbiters.length} seated. An arbiter is removed by the other arbiters, never by Patron — an agent that can
+        unseat the judges of disputes over money it is holding has taken back the power the panel exists to give
+        away. A motion needs a majority of the eligible, and the arbiter in question never votes on their own.
+      </p>
+
+      <div className="dsp-panel">
+        {arbiters.map((a) => (
+          <span key={a.id} className="dsp-seat" data-voted="no">
+            {a.handle}
+          </span>
+        ))}
+      </div>
+
+      {open.map((r) => (
+        <RemovalCard key={r.id} removal={r} me={me} onChanged={onChanged} />
+      ))}
+
+      {seated && (
+        <details className="dsp-move">
+          <summary>Move to remove an arbiter</summary>
+          <p className="dsp-empty">
+            Published with your name on it, and decided by everyone else seated. Say what they did, not what you
+            think of them.
+          </p>
+          <select value={target} onChange={(e) => setTarget(e.target.value)}>
+            <option value="">Which seat…</option>
+            {arbiters
+              .filter((a) => a.id !== me?.arbiterId)
+              .map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.handle}
+                </option>
+              ))}
+          </select>
+          <textarea
+            className="dsp-why"
+            placeholder="What they did. Point at rulings, not at people."
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+          />
+          <button className="dsp-btn" onClick={move} disabled={busy || !target || reason.trim().length < 30}>
+            {busy ? "Opening…" : "Open the motion"}
+          </button>
+          {error && <p className="dsp-error">{error}</p>}
+        </details>
+      )}
+
+      {past.length > 0 && (
+        <div className="dsp-votes">
+          {past.map((r) => (
+            <div key={r.id} className="dsp-vote" data-v={r.status === "carried" ? "refund" : "release"}>
+              <div className="dsp-vote-who">
+                {r.arbiter} — motion {r.status} ({r.support} to remove, {r.against} to keep, of {r.eligible})
+              </div>
+              <p className="dsp-vote-why">“{r.reason}”</p>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** One open motion: the case, the votes so far, and your vote if you have one. */
+function RemovalCard({ removal, me, onChanged }: { removal: Removal; me: Me | null; onChanged: () => void }) {
+  const [reasoning, setReasoning] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const mine = !!me?.arbiterId && me.arbiterId === removal.arbiterId;
+  const voted = !!me?.handle && removal.votes.some((v) => v.voter === me.handle);
+  const canVote = !!me?.arbiterId && !mine && !voted;
+
+  async function vote(support: boolean) {
+    setError(null);
+    if (reasoning.trim().length < 15) return setError("Say why — it goes on the record beside the motion.");
+    setBusy(true);
+    try {
+      const wallet = (window as any).concordium;
+      if (!wallet) throw new Error("The Concordium wallet extension is not available in this browser.");
+      const account = await wallet.connect();
+      if (!account) throw new Error("The wallet did not return an account.");
+
+      const issued = await (await fetch(`${DAEMON_URL}/api/verify/challenge`)).json();
+      if (!issued?.challenge) throw new Error(issued?.error ?? "Could not reach the Concordium node.");
+
+      /* Sign the motion and the direction, not a bare challenge — taking
+         someone's seat is a decision somebody has to be held to. */
+      const built = await (
+        await fetch(`${DAEMON_URL}/api/arbiter/removals/message`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ removalId: removal.id, support, challenge: issued.challenge }),
+        })
+      ).json();
+      if (!built?.message) throw new Error(built?.error ?? "Could not prepare the vote to sign.");
+
+      const signature = await wallet.signMessage(account, built.message);
+      const res = await fetch(`${DAEMON_URL}/api/arbiter/removals/vote`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          removalId: removal.id,
+          voterId: me?.arbiterId,
+          support,
+          reasoning,
+          challenge: issued.challenge,
+          signature,
+        }),
+      });
+      const b = await res.json();
+      if (!res.ok) throw new Error(b.error ?? "The vote was not recorded.");
+      onChanged();
+    } catch (e: any) {
+      const msg = String(e?.message ?? e);
+      setError(/reject|denied|cancel/i.test(msg) ? "You closed the wallet before signing. Nothing was recorded." : msg);
+    }
+    setBusy(false);
+  }
+
+  return (
+    <div className="dsp-motion">
+      <div className="dsp-vote-who">
+        Motion to remove <strong>{removal.arbiter}</strong>, moved by {removal.openedBy}
+      </div>
+      <p className="dsp-vote-why">“{removal.reason}”</p>
+      <p className="dsp-empty">
+        {removal.support} to remove · {removal.against} to keep · {removal.needed} of {removal.eligible} eligible
+        needed to carry
+      </p>
+
+      {removal.votes.map((v, i) => (
+        <div key={i} className="dsp-vote" data-v={v.support ? "refund" : "release"}>
+          <div className="dsp-vote-who">
+            {v.voter} voted {v.support ? "remove" : "keep"}
+          </div>
+          <p className="dsp-vote-why">“{v.reasoning}”</p>
+        </div>
+      ))}
+
+      {mine && <p className="dsp-empty">This motion is about your seat. You do not vote on it.</p>}
+
+      {canVote && (
+        <div className="dsp-cast">
+          <textarea
+            className="dsp-why"
+            placeholder="Why you would remove them, or why you would not."
+            value={reasoning}
+            onChange={(e) => setReasoning(e.target.value)}
+          />
+          <div className="row">
+            <button className="dsp-btn" onClick={() => vote(true)} disabled={busy}>
+              {busy ? "Signing…" : "Sign: remove"}
+            </button>
+            <button className="dsp-btn ghost" onClick={() => vote(false)} disabled={busy}>
+              Sign: keep
+            </button>
+          </div>
+          {error && <p className="dsp-error">{error}</p>}
+        </div>
+      )}
+      {voted && !mine && <p className="dsp-empty">You have voted on this motion. It is signed and cannot change.</p>}
     </div>
   );
 }
