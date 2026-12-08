@@ -211,6 +211,10 @@ export default function Work() {
   const [recovering, setRecovering] = useState(false);
   const [recoverError, setRecoverError] = useState("");
   const [choices, setChoices] = useState<{ id: string; handle: string; address: string | null }[] | null>(null);
+  /* Which Concordium account did the signing. Without it the picker reads
+     as if Patron had ignored the account you chose in the wallet, when what
+     it is really saying is that THAT account owns two Patron profiles. */
+  const [signedAs, setSignedAs] = useState<string>("");
 
   /**
    * Forget this worker on this browser.
@@ -232,6 +236,7 @@ export default function Work() {
   async function recover() {
     setRecoverError("");
     setChoices(null);
+    setSignedAs("");
     setRecovering(true);
     try {
       const wallet = await detectWallet();
@@ -259,6 +264,7 @@ export default function Work() {
       if (body.workers.length === 1) {
         adopt(body.workers[0].id);
       } else {
+        setSignedAs(account);
         setChoices(body.workers);
       }
     } catch (e) {
@@ -406,7 +412,12 @@ export default function Work() {
           {choices && (
             <div style={{ marginTop: 14 }}>
               <div style={{ color: "var(--muted)", fontSize: 13, marginBottom: 8 }}>
-                This account verified more than one worker. Which one is yours?
+                You signed as{" "}
+                <code title={signedAs}>
+                  {signedAs ? `${signedAs.slice(0, 6)}…${signedAs.slice(-4)}` : "that account"}
+                </code>
+                , and that identity proved {choices.length} Patron profiles. The wallet picks which account signs; only you know
+                which profile you meant. Which one is yours?
               </div>
               {choices.map((c) => (
                 <button key={c.id} style={{ marginRight: 8, marginBottom: 8 }} onClick={() => adopt(c.id)}>
