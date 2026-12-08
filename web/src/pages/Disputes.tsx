@@ -392,6 +392,27 @@ export default function Disputes() {
         .dsp-cast { margin: 22px 0 0; padding-top: 20px; border-top: 1px solid var(--border); }
         .dsp-cast h3 { font-family: var(--serif); font-size: 16px; margin: 0 0 4px; }
         .dsp-cast > p { color: var(--muted); font-size: 13.5px; margin: 0 0 14px; }
+        /* ── The fold ────────────────────────────────────────────────
+           Each dispute prints its reason, seed, panel, statements and
+           rulings in full, so two of them fill the page and a reader
+           scrolls past what is settled to reach what is live. The header
+           is the control: a whole row is an easier target than a glyph,
+           and it keeps the chevron and the title from drifting apart. */
+        .dsp-toggle {
+          display: flex; align-items: center; gap: 10px;
+          background: none; border: 0; padding: 0; margin: 0;
+          cursor: pointer; color: inherit; font: inherit; text-align: left;
+        }
+        .dsp-chev {
+          display: inline-block; color: var(--muted); font-size: 19px; line-height: 1;
+          transition: transform 0.18s ease, color 0.18s ease;
+        }
+        .dsp-card[data-open="yes"] .dsp-chev { transform: rotate(90deg); }
+        .dsp-toggle:hover .dsp-chev { color: var(--gold); }
+        .dsp-toggle:focus-visible { outline: 2px solid var(--gold); outline-offset: 4px; border-radius: 6px; }
+        /* Folded, the header alone says nothing about where it got to. */
+        .dsp-folded { margin: 6px 0 0; color: var(--muted); font-size: 13px; }
+        .dsp-folded strong { color: var(--gold); font-weight: 600; }
         .dsp-choices { display: grid; gap: 8px; margin-bottom: 14px; }
         .dsp-choice {
           display: flex; gap: 10px; align-items: flex-start; padding: 11px 14px; cursor: pointer;
@@ -519,223 +540,262 @@ function DisputeCard({ dispute, me, onChanged }: { dispute: Dispute; me: Me | nu
 
   const voted = new Set(dispute.votes.map((v) => v.arbiter));
 
+  /*
+   * Collapsed by default once it is over.
+   *
+   * Every dispute renders its full reason, seed, panel, statements and
+   * rulings, so two of them fill the page and a reader scrolls past a
+   * finished one to reach the live one. What is settled is reference; what
+   * is open needs attention. A resolved dispute opens on a click and is
+   * never hidden — collapsing a public record would defeat its purpose.
+   *
+   * One deliberate exception: a dispute you are seated on or party to stays
+   * open whatever its state, because it is the one you came here for.
+   */
+  const yours = seated || isParty;
+  const [open, setOpen] = useState(dispute.status === "voting" || yours);
+
   return (
-    <div className="panel dsp-card">
+    <div className="panel dsp-card" data-open={open ? "yes" : "no"}>
       <div className="dsp-head">
-        <h2 className="dsp-title">
-          Escrow {dispute.escrowId} · milestone {dispute.milestoneIndex}
-        </h2>
+        <button
+          className="dsp-toggle"
+          onClick={() => setOpen((v) => !v)}
+          aria-expanded={open}
+          aria-label={open ? "Collapse this dispute" : "Expand this dispute"}
+        >
+          <span className="dsp-chev" aria-hidden="true">
+            ›
+          </span>
+          <h2 className="dsp-title">
+            Escrow {dispute.escrowId} · milestone {dispute.milestoneIndex}
+          </h2>
+        </button>
         <span className="dsp-state" data-s={dispute.status}>
           {dispute.status === "resolved" ? `resolved — ${dispute.outcome}` : dispute.status}
         </span>
       </div>
 
-      {/*
-        The way back to the job itself.
-        An arbiter was being asked to decide whether delivered work meets a
-        brief, while looking at a page that shows neither the brief nor the
-        work — only the sentence someone wrote about them. The commission page
-        has the acceptance criteria, the delivery, Patron's review and the
-        whole timeline, and there was no link to it from here at all.
-      */}
-      <Link className="dsp-open" to={`/jobs/${dispute.escrowId}`}>
-        Open commission #{dispute.escrowId} — the brief, the delivery and everything that happened →
-      </Link>
+      {/* Collapsed, the header alone says nothing about where the dispute has
+          got to, so the one line that matters stays visible: how many seats
+          have ruled, and whether you are in it. */}
+      {!open && (
+        <p className="dsp-folded">
+          {dispute.votes.length} of {dispute.panel.length} ruled
+          {dispute.statements.length > 0 && ` · ${dispute.statements.length} on the record`}
+          {yours && <strong> · yours</strong>}
+        </p>
+      )}
 
-      <p className="dsp-reason">
-        Raised by the {dispute.raisedBy}: “{dispute.reason}”
-      </p>
+      {open && (
+        <>
+        {/*
+          The way back to the job itself.
+          An arbiter was being asked to decide whether delivered work meets a
+          brief, while looking at a page that shows neither the brief nor the
+          work — only the sentence someone wrote about them. The commission page
+          has the acceptance criteria, the delivery, Patron's review and the
+          whole timeline, and there was no link to it from here at all.
+        */}
+        <Link className="dsp-open" to={`/jobs/${dispute.escrowId}`}>
+          Open commission #{dispute.escrowId} — the brief, the delivery and everything that happened →
+        </Link>
 
-      <div className="dsp-meta">
-        <span>drawn from Concordium block {dispute.seedBlockHash ?? "—"}</span>
-        <span>at height {dispute.seedBlockHeight ?? "—"} · recompute the draw yourself</span>
-      </div>
+        <p className="dsp-reason">
+          Raised by the {dispute.raisedBy}: “{dispute.reason}”
+        </p>
 
-      <div className="dsp-panel">
-        {dispute.panel.map((p) => (
-          <span key={p.id} className="dsp-seat" data-voted={voted.has(p.handle) ? "yes" : "no"}>
-            {p.handle}
-            {voted.has(p.handle) ? " ✓" : " · yet to rule"}
-          </span>
-        ))}
-      </div>
+        <div className="dsp-meta">
+          <span>drawn from Concordium block {dispute.seedBlockHash ?? "—"}</span>
+          <span>at height {dispute.seedBlockHeight ?? "—"} · recompute the draw yourself</span>
+        </div>
 
-      {dispute.votes.length > 0 && (
-        <div className="dsp-votes">
-          {dispute.votes.map((v, i) => (
-            <div key={i} className="dsp-vote" data-v={v.verdict}>
-              <div className="dsp-vote-who">
-                {v.arbiter} voted {v.verdict}
-              </div>
-              <p className="dsp-vote-why">“{v.reasoning}”</p>
-            </div>
+        <div className="dsp-panel">
+          {dispute.panel.map((p) => (
+            <span key={p.id} className="dsp-seat" data-voted={voted.has(p.handle) ? "yes" : "no"}>
+              {p.handle}
+              {voted.has(p.handle) ? " ✓" : " · yet to rule"}
+            </span>
           ))}
         </div>
-      )}
 
-      {dispute.status === "resolved" && (
-        <div className="dsp-outcome">
-          Resolved: <strong>{dispute.outcome}</strong>. Patron executed this ruling; it did not make it.
-        </div>
-      )}
-
-      {dispute.status === "voting" && dispute.votes.length >= dispute.panel.length && (
-        <div className="dsp-deadlock">
-          Every seat has ruled and no verdict holds a majority. Patron will not break a tie in a dispute over money
-          it is holding — the escrow stays locked pending a wider panel.
-        </div>
-      )}
-
-      {/* What each side says. Shown to everyone, not only the panel — a
-          record a reader cannot see is not a public record. */}
-      <div className="dsp-record">
-        <h4>
-          The record
-          {dispute.statements.length > 0 && <span className="dsp-count">{dispute.statements.length}</span>}
-        </h4>
-        {dispute.statements.length === 0 ? (
-          <p className="dsp-empty">
-            {partiesKnown
-              ? "Only the account above has been heard from. The other party can answer it until the first ruling is signed; nobody else can write to this record."
-              : "This dispute was raised before Patron recorded which addresses the two sides held, so it cannot tell a party from a passer-by here — and rather than let anyone write to the record, it lets nobody. The panel rules on the account above and the work itself."}
-          </p>
-        ) : (
-          dispute.statements.map((st) => (
-            <div key={st.id} className="dsp-stmt">
-              <div className="dsp-stmt-who">
-                <strong>{st.handle ?? st.account.slice(0, 10) + "…"}</strong>
-                <span className="dsp-role">the {st.role}</span>
-                <span className="dsp-acct">{st.account.slice(0, 12)}…</span>
+        {dispute.votes.length > 0 && (
+          <div className="dsp-votes">
+            {dispute.votes.map((v, i) => (
+              <div key={i} className="dsp-vote" data-v={v.verdict}>
+                <div className="dsp-vote-who">
+                  {v.arbiter} voted {v.verdict}
+                </div>
+                <p className="dsp-vote-why">“{v.reasoning}”</p>
               </div>
-              <p>{st.body}</p>
-              {st.evidence.length > 0 && (
-                <ul className="dsp-ev">
-                  {st.evidence.map((u) => (
-                    <li key={u}>
-                      <a href={u} target="_blank" rel="noreferrer noopener">
-                        {u.length > 70 ? u.slice(0, 70) + "…" : u}
-                      </a>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          ))
-        )}
-
-        {ruled ? (
-          <p className="dsp-empty">
-            The record closed when the first ruling was signed. A statement filed now would be read by some of the
-            panel and not others.
-          </p>
-        ) : dispute.status !== "voting" ? null : isParty && alreadyFiled ? (
-          /* One statement per account is the server's rule — an unlimited
-             channel lets the louder side bury the other. Showing the form to
-             someone who has already filed just moves that refusal to after
-             they have written a second one and signed it. */
-          <p className="dsp-empty">
-            You have had your say on this record. One statement each: an unlimited channel lets one side bury the
-            other, which is the imbalance this exists to fix.
-          </p>
-        ) : !isParty ? (
-          /*
-           * Read-only, and said out loud.
-           *
-           * This button used to be offered to everyone, including people who
-           * were not signed in: clicking it popped a Concordium signature
-           * request for a write the server would then refuse. Teaching people
-           * to approve wallet prompts for actions that cannot succeed is the
-           * exact habit that gets wallets drained, and it made Patron look
-           * like it had no authorisation at all — when in fact the refusal
-           * was working, just one step too late to be visible as a rule.
-           *
-           * The server decides the role (yourRole); this only renders it.
-           */
-          <p className="dsp-empty">
-            {dispute.yourRole === "arbiter"
-              ? "You are reading this as an arbiter. The record is for the two parties to write and for the panel to weigh — your part is the ruling below, with your reasoning."
-              : !partiesKnown
-                ? "Nobody can write to this record: Patron does not know which addresses the two sides held on this commission, so it cannot tell a party from a passer-by."
-                : me?.known
-                  ? "You are not the contractor or the client on this commission, so you can read this record but not write to it. A record a passer-by can add to is not evidence."
-                  : "Sign in as the contractor or the client on this commission to add your account. Anyone can read the record; only the two parties can write to it."}
-          </p>
-        ) : !filing ? (
-          <button className="dsp-btn ghost" onClick={() => setFiling(true)}>
-            Add your account of what happened
-          </button>
-        ) : (
-          <div className="dsp-file">
-            <textarea
-              className="dsp-why"
-              placeholder="What happened, in your words. Name the acceptance criteria you think were or were not met."
-              value={stBody}
-              onChange={(e) => setStBody(e.target.value)}
-            />
-            <input
-              className="dsp-links"
-              placeholder="Links to evidence, separated by spaces (optional)"
-              value={stLinks}
-              onChange={(e) => setStLinks(e.target.value)}
-              spellCheck={false}
-            />
-            <div className="row">
-              <button className="dsp-btn" onClick={fileStatement} disabled={stBusy}>
-                {stBusy ? "Signing…" : "Sign and file"}
-              </button>
-              <button className="dsp-btn ghost" onClick={() => setFiling(false)} disabled={stBusy}>
-                Cancel
-              </button>
-            </div>
-            <p className="dsp-empty">
-              Signed by your Concordium account and published in full. Patron already knows which side of this
-              commission you are — it decided who to hire and recorded who funded the escrow — so your role is not
-              something you tell it.
-            </p>
-            {stError && <p className="dsp-error">{stError}</p>}
-          </div>
-        )}
-      </div>
-
-      {canVote && (
-        <div className="dsp-cast">
-          {/* The record, before the controls. An arbiter should read what
-              both sides said before they are shown three buttons. */}
-          <h3>You are on this panel</h3>
-          <p>Your ruling is signed by your Concordium account and published with your reasoning.</p>
-          <div className="dsp-choices">
-            {VERDICTS.map((v) => (
-              <label key={v.key} className="dsp-choice" data-on={verdict === v.key ? "yes" : "no"}>
-                <input
-                  type="radio"
-                  name={`v-${dispute.id}`}
-                  checked={verdict === v.key}
-                  onChange={() => setVerdict(v.key)}
-                />
-                <span>
-                  <strong>{v.label}</strong>
-                  <small>{v.blurb}</small>
-                </span>
-              </label>
             ))}
           </div>
-          <textarea
-            className="dsp-why"
-            placeholder="Why. Name the acceptance criteria that were or were not met."
-            value={reasoning}
-            onChange={(e) => setReasoning(e.target.value)}
-          />
-          <button className="dsp-btn" onClick={cast} disabled={busy}>
-            {busy ? "Signing…" : "Sign and submit the ruling"}
-          </button>
-          {error && <p className="dsp-error">{error}</p>}
-        </div>
-      )}
+        )}
 
-      {seated && alreadyVoted && (
-        <p style={{ marginTop: 18, fontSize: 13.5, color: "var(--faint)" }}>
-          You have ruled on this dispute. A vote cannot be changed — it is signed.
-        </p>
+        {dispute.status === "resolved" && (
+          <div className="dsp-outcome">
+            Resolved: <strong>{dispute.outcome}</strong>. Patron executed this ruling; it did not make it.
+          </div>
+        )}
+
+        {dispute.status === "voting" && dispute.votes.length >= dispute.panel.length && (
+          <div className="dsp-deadlock">
+            Every seat has ruled and no verdict holds a majority. Patron will not break a tie in a dispute over money
+            it is holding — the escrow stays locked pending a wider panel.
+          </div>
+        )}
+
+        {/* What each side says. Shown to everyone, not only the panel — a
+            record a reader cannot see is not a public record. */}
+        <div className="dsp-record">
+          <h4>
+            The record
+            {dispute.statements.length > 0 && <span className="dsp-count">{dispute.statements.length}</span>}
+          </h4>
+          {dispute.statements.length === 0 ? (
+            <p className="dsp-empty">
+              {partiesKnown
+                ? "Only the account above has been heard from. The other party can answer it until the first ruling is signed; nobody else can write to this record."
+                : "This dispute was raised before Patron recorded which addresses the two sides held, so it cannot tell a party from a passer-by here — and rather than let anyone write to the record, it lets nobody. The panel rules on the account above and the work itself."}
+            </p>
+          ) : (
+            dispute.statements.map((st) => (
+              <div key={st.id} className="dsp-stmt">
+                <div className="dsp-stmt-who">
+                  <strong>{st.handle ?? st.account.slice(0, 10) + "…"}</strong>
+                  <span className="dsp-role">the {st.role}</span>
+                  <span className="dsp-acct">{st.account.slice(0, 12)}…</span>
+                </div>
+                <p>{st.body}</p>
+                {st.evidence.length > 0 && (
+                  <ul className="dsp-ev">
+                    {st.evidence.map((u) => (
+                      <li key={u}>
+                        <a href={u} target="_blank" rel="noreferrer noopener">
+                          {u.length > 70 ? u.slice(0, 70) + "…" : u}
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            ))
+          )}
+
+          {ruled ? (
+            <p className="dsp-empty">
+              The record closed when the first ruling was signed. A statement filed now would be read by some of the
+              panel and not others.
+            </p>
+          ) : dispute.status !== "voting" ? null : isParty && alreadyFiled ? (
+            /* One statement per account is the server's rule — an unlimited
+               channel lets the louder side bury the other. Showing the form to
+               someone who has already filed just moves that refusal to after
+               they have written a second one and signed it. */
+            <p className="dsp-empty">
+              You have had your say on this record. One statement each: an unlimited channel lets one side bury the
+              other, which is the imbalance this exists to fix.
+            </p>
+          ) : !isParty ? (
+            /*
+             * Read-only, and said out loud.
+             *
+             * This button used to be offered to everyone, including people who
+             * were not signed in: clicking it popped a Concordium signature
+             * request for a write the server would then refuse. Teaching people
+             * to approve wallet prompts for actions that cannot succeed is the
+             * exact habit that gets wallets drained, and it made Patron look
+             * like it had no authorisation at all — when in fact the refusal
+             * was working, just one step too late to be visible as a rule.
+             *
+             * The server decides the role (yourRole); this only renders it.
+             */
+            <p className="dsp-empty">
+              {dispute.yourRole === "arbiter"
+                ? "You are reading this as an arbiter. The record is for the two parties to write and for the panel to weigh — your part is the ruling below, with your reasoning."
+                : !partiesKnown
+                  ? "Nobody can write to this record: Patron does not know which addresses the two sides held on this commission, so it cannot tell a party from a passer-by."
+                  : me?.known
+                    ? "You are not the contractor or the client on this commission, so you can read this record but not write to it. A record a passer-by can add to is not evidence."
+                    : "Sign in as the contractor or the client on this commission to add your account. Anyone can read the record; only the two parties can write to it."}
+            </p>
+          ) : !filing ? (
+            <button className="dsp-btn ghost" onClick={() => setFiling(true)}>
+              Add your account of what happened
+            </button>
+          ) : (
+            <div className="dsp-file">
+              <textarea
+                className="dsp-why"
+                placeholder="What happened, in your words. Name the acceptance criteria you think were or were not met."
+                value={stBody}
+                onChange={(e) => setStBody(e.target.value)}
+              />
+              <input
+                className="dsp-links"
+                placeholder="Links to evidence, separated by spaces (optional)"
+                value={stLinks}
+                onChange={(e) => setStLinks(e.target.value)}
+                spellCheck={false}
+              />
+              <div className="row">
+                <button className="dsp-btn" onClick={fileStatement} disabled={stBusy}>
+                  {stBusy ? "Signing…" : "Sign and file"}
+                </button>
+                <button className="dsp-btn ghost" onClick={() => setFiling(false)} disabled={stBusy}>
+                  Cancel
+                </button>
+              </div>
+              <p className="dsp-empty">
+                Signed by your Concordium account and published in full. Patron already knows which side of this
+                commission you are — it decided who to hire and recorded who funded the escrow — so your role is not
+                something you tell it.
+              </p>
+              {stError && <p className="dsp-error">{stError}</p>}
+            </div>
+          )}
+        </div>
+
+        {canVote && (
+          <div className="dsp-cast">
+            {/* The record, before the controls. An arbiter should read what
+                both sides said before they are shown three buttons. */}
+            <h3>You are on this panel</h3>
+            <p>Your ruling is signed by your Concordium account and published with your reasoning.</p>
+            <div className="dsp-choices">
+              {VERDICTS.map((v) => (
+                <label key={v.key} className="dsp-choice" data-on={verdict === v.key ? "yes" : "no"}>
+                  <input
+                    type="radio"
+                    name={`v-${dispute.id}`}
+                    checked={verdict === v.key}
+                    onChange={() => setVerdict(v.key)}
+                  />
+                  <span>
+                    <strong>{v.label}</strong>
+                    <small>{v.blurb}</small>
+                  </span>
+                </label>
+              ))}
+            </div>
+            <textarea
+              className="dsp-why"
+              placeholder="Why. Name the acceptance criteria that were or were not met."
+              value={reasoning}
+              onChange={(e) => setReasoning(e.target.value)}
+            />
+            <button className="dsp-btn" onClick={cast} disabled={busy}>
+              {busy ? "Signing…" : "Sign and submit the ruling"}
+            </button>
+            {error && <p className="dsp-error">{error}</p>}
+          </div>
+        )}
+        {seated && alreadyVoted && (
+          <p style={{ marginTop: 18, fontSize: 13.5, color: "var(--faint)" }}>
+            You have ruled on this dispute. A vote cannot be changed — it is signed.
+          </p>
+        )}
+        </>
       )}
     </div>
   );
