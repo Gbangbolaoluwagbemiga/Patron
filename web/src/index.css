@@ -3011,3 +3011,49 @@ body {
    money you hold, not money you have placed with Patron. */
 .account-figure.wallet { border-color: rgba(255,255,255,0.14); }
 .account-figure.wallet b { color: #cfe8d6; }
+
+/* ── Pick a profile ───────────────────────────────────────────────────────
+   One Concordium account can have proved several Patron workers, so after a
+   successful signature the person still has to say which one they meant.
+   The first cut rendered those as small muted pills, which read as captions
+   rather than the action — so the instinct was to press "Sign in with
+   Concordium" again, re-sign, and get the same two pills back. The signature
+   had worked every time; nothing on screen said so. */
+.who-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.who-choice {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 10px 16px;
+  border-radius: 10px;
+  border: 1px solid var(--gold);
+  background: color-mix(in srgb, var(--gold) 10%, transparent);
+  color: var(--text);
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+  transition: background 0.15s ease, transform 0.15s ease;
+}
+
+.who-choice:hover {
+  background: color-mix(in srgb, var(--gold) 22%, transparent);
+  transform: translateY(-1px);
+}
+
+.who-choice-handle {
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.who-choice-addr {
+  font-family: var(--mono, ui-monospace, monospace);
+  font-size: 11.5px;
+  color: var(--muted);
+}

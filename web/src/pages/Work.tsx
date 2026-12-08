@@ -419,11 +419,20 @@ export default function Work() {
                 , and that identity proved {choices.length} Patron profiles. The wallet picks which account signs; only you know
                 which profile you meant. Which one is yours?
               </div>
-              {choices.map((c) => (
-                <button key={c.id} style={{ marginRight: 8, marginBottom: 8 }} onClick={() => adopt(c.id)}>
-                  {c.handle} · {c.address ? `${c.address.slice(0, 6)}…${c.address.slice(-4)}` : "no wallet"}
-                </button>
-              ))}
+              {/* These ARE the sign-in, not labels describing it.
+                  Styled as muted pills they read as metadata, so the obvious
+                  move was to press the big gold button again — which only
+                  re-signs and redraws the same two pills. */}
+              <div className="who-choices">
+                {choices.map((c) => (
+                  <button key={c.id} className="who-choice" onClick={() => adopt(c.id)}>
+                    <span className="who-choice-handle">Continue as {c.handle}</span>
+                    <span className="who-choice-addr">
+                      {c.address ? `${c.address.slice(0, 6)}…${c.address.slice(-4)}` : "no wallet"}
+                    </span>
+                  </button>
+                ))}
+              </div>
             </div>
           )}
           {recoverError && <div className="post-quest-msg error">{recoverError}</div>}
