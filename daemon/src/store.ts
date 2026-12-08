@@ -565,6 +565,65 @@ function reconcileDisputedTasks() {
 }
 reconcileDisputedTasks();
 
+/**
+ * Reconstruct deliveries that were never written down.
+ *
+ * Until work_submitted existed, the log recorded Patron REVIEWING work but
+ * never the work arriving — so a reviewed job read: hired, then revision
+ * requested, and a reader reasonably concluded the contractor had submitted
+ * nothing and Patron had rejected thin air.
+ *
+ * A review is proof a delivery happened: Patron cannot count 181 words in a
+ * file that does not exist. So where a task has a review and no submission,
+ * one is reconstructed FROM that review and timestamped one second before it.
+ *
+ * Three deliberate constraints, because writing into "every decision the
+ * guild master ever made, verbatim" is the one thing that could turn that
+ * claim into a lie:
+ *
+ *   - the row says in its own text that it was reconstructed, and from what.
+ *     A judge reading the log is told, not shown a seamless fiction.
+ *   - it claims only what the review already proves — that work arrived. It
+ *     does not invent the delivery text or a transaction hash.
+ *   - it is keyed on the review's id, so re-running this on every boot can
+ *     never produce a second copy.
+ */
+export function backfillMissingSubmissions() {
+  const reviews = db
+    .prepare(
+      `SELECT id, task_id, MIN(timestamp) AS timestamp, target FROM decisions
+        WHERE type IN ('work_approved','work_rejected','revision_requested')
+          AND task_id <> ''
+          AND task_id NOT IN (SELECT task_id FROM decisions WHERE type = 'work_submitted')
+        GROUP BY task_id`,
+    )
+    .all() as { id: string; task_id: string; timestamp: number; target: string | null }[];
+
+  let wrote = 0;
+  for (const r of reviews) {
+    const id = `backfill-submitted-${r.id}`;
+    const existing = db.prepare(`SELECT 1 FROM decisions WHERE id = ?`).get(id);
+    if (existing) continue;
+    db.prepare(
+      `INSERT INTO decisions (id, task_id, type, reasoning, target, score, timestamp)
+       VALUES (?, ?, 'work_submitted', ?, ?, NULL, ?)`,
+    ).run(
+      id,
+      r.task_id,
+      `Work was delivered on commission ${r.task_id}. This entry is reconstructed, not original: ` +
+        `Patron reviewed a delivery here before it recorded deliveries, so the arrival itself went ` +
+        `unlogged. The review that follows is the evidence it happened — Patron cannot assess work ` +
+        `that was never sent. The delivery text and its transaction hash are not recoverable and are ` +
+        `deliberately not invented here.`,
+      r.target,
+      r.timestamp - 1000,
+    );
+    wrote++;
+  }
+  if (wrote > 0) console.log(`[store] reconstructed ${wrote} missing work_submitted entr(ies)`);
+}
+backfillMissingSubmissions();
+
 // ── Repair of rows written by three now-fixed bugs ──────────────────────────
 // Both fixes above stop BAD rows being written from here on, but a database
 // that already has them (including the deployed one, which sits on a
