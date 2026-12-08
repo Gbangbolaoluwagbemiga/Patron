@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { DAEMON_URL } from "../api";
 
 /**
@@ -71,6 +72,11 @@ interface Me {
   enrolled: boolean;
   arbiterId: string | null;
   handle?: string;
+  /* The Concordium account this worker proved. The statements on a dispute
+     are keyed by account, so this is how the page knows you have already had
+     your say — one per account is the server's rule, and offering the form
+     again is another button that cannot work. */
+  account?: string | null;
 }
 
 const VERDICTS: { key: Verdict; label: string; blurb: string }[] = [
@@ -466,6 +472,7 @@ function DisputeCard({ dispute, me, onChanged }: { dispute: Dispute; me: Me | nu
      drift apart the way they did when the UI guessed. */
   const isParty = dispute.yourRole === "contractor" || dispute.yourRole === "client";
   const partiesKnown = !!(dispute.contractorAddress || dispute.clientAddress);
+  const alreadyFiled = !!me?.account && dispute.statements.some((st) => st.account === me.account);
   const seated = !!me?.arbiterId && dispute.panel.some((p) => p.id === me.arbiterId);
   const alreadyVoted =
     !!me?.handle && dispute.votes.some((v) => v.arbiter === me.handle);
@@ -522,6 +529,18 @@ function DisputeCard({ dispute, me, onChanged }: { dispute: Dispute; me: Me | nu
           {dispute.status === "resolved" ? `resolved — ${dispute.outcome}` : dispute.status}
         </span>
       </div>
+
+      {/*
+        The way back to the job itself.
+        An arbiter was being asked to decide whether delivered work meets a
+        brief, while looking at a page that shows neither the brief nor the
+        work — only the sentence someone wrote about them. The commission page
+        has the acceptance criteria, the delivery, Patron's review and the
+        whole timeline, and there was no link to it from here at all.
+      */}
+      <Link className="dsp-open" to={`/jobs/${dispute.escrowId}`}>
+        Open commission #{dispute.escrowId} — the brief, the delivery and everything that happened →
+      </Link>
 
       <p className="dsp-reason">
         Raised by the {dispute.raisedBy}: “{dispute.reason}”
@@ -609,7 +628,16 @@ function DisputeCard({ dispute, me, onChanged }: { dispute: Dispute; me: Me | nu
             The record closed when the first ruling was signed. A statement filed now would be read by some of the
             panel and not others.
           </p>
-        ) : dispute.status !== "voting" ? null : !isParty ? (
+        ) : dispute.status !== "voting" ? null : isParty && alreadyFiled ? (
+          /* One statement per account is the server's rule — an unlimited
+             channel lets the louder side bury the other. Showing the form to
+             someone who has already filed just moves that refusal to after
+             they have written a second one and signed it. */
+          <p className="dsp-empty">
+            You have had your say on this record. One statement each: an unlimited channel lets one side bury the
+            other, which is the imbalance this exists to fix.
+          </p>
+        ) : !isParty ? (
           /*
            * Read-only, and said out loud.
            *

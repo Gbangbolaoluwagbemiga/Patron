@@ -3057,3 +3057,24 @@ body {
   font-size: 11.5px;
   color: var(--muted);
 }
+
+/* ── Back to the job a dispute is about ───────────────────────────────────
+   An arbiter was asked to decide whether delivered work met a brief, on a
+   page carrying neither — only one party's sentence about them. This is the
+   way to the commission itself: criteria, delivery, review, timeline. */
+.dsp-open {
+  display: inline-block;
+  margin: 2px 0 14px;
+  padding: 7px 13px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--gold);
+  font-size: 12.5px;
+  text-decoration: none;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.dsp-open:hover {
+  border-color: var(--gold);
+  background: color-mix(in srgb, var(--gold) 10%, transparent);
+}
