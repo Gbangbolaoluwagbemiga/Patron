@@ -287,7 +287,15 @@ export default function JobDetail() {
             )}
             {dispute.outcome && (
               <p style={{ marginTop: 14 }}>
-                <b>Outcome: {String(dispute.outcome).toUpperCase()}</b> — Patron executed this ruling; it did not make it.
+                {/* The same correction as on /disputes, which this page was
+                    missed out of: Patron did NOT execute this. Settling an
+                    escrow calls resolveDispute on SecureFlow, which only an
+                    arbiter authorised on that contract may call, and Patron
+                    deliberately is not one — it is the party holding the
+                    money. Two pages telling different stories about the same
+                    ruling is worse than either story. */}
+                <b>Outcome: {String(dispute.outcome).toUpperCase()}</b> — the panel's, not Patron's. Patron had no
+                vote, and cannot move the escrow itself: that call belongs to an arbiter authorised on the contract.
               </p>
             )}
           </div>
