@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useDaemon } from "../daemon-context";
-import { DecisionCard, JudgingCountdown, MilestoneList, PaymentCard, SECUREFLOW_JOBS_URL, timeAgo } from "../components";
+import { DecisionCard, JudgingCountdown, MilestoneList, PaymentCard, timeAgo } from "../components";
 import { daysOverdue, displayStatus, judgingAt, parseBrief } from "../types";
 import { DAEMON_URL } from "../api";
 import { IconBrain, IconCheck, IconCoin, IconScroll, IconSplit } from "../Icon";
@@ -90,9 +90,6 @@ export default function JobDetail() {
 
       <div className="page-header" style={{ marginTop: 12 }}>
         <h1>{brief?.title ?? task.instruction}</h1>
-        <a className="tx-link" href={SECUREFLOW_JOBS_URL} target="_blank" rel="noreferrer">
-          view on SecureFlow ↗
-        </a>
       </div>
 
       <div className="card-row" style={{ marginBottom: 20 }}>
