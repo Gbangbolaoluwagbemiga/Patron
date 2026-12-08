@@ -109,6 +109,42 @@ async function main() {
   );
   check("both sides are on the record", rows.map((r) => r.role).sort().join(",") === "client,contractor");
 
+  // ── A delivery cannot land while its panel is voting ────────────────────
+
+  const esc = `esc-${randomUUID().slice(0, 8)}`;
+  check("no open dispute on a fresh escrow", store.openDisputeFor(esc, 0) === null);
+
+  store.insertDispute({
+    id: randomUUID(),
+    escrowId: esc,
+    milestoneIndex: 0,
+    chainId: 5042,
+    raisedBy: "contractor",
+    raisedByAddress: null,
+    reason: "a long enough reason to satisfy the raise rules",
+    contractorAddress: null,
+    clientAddress: null,
+    status: "voting",
+    outcome: null,
+    seedBlockHash: "deadbeef",
+    seedBlockHeight: "1",
+    panel: ["a", "b", "c"],
+  });
+
+  // THE CHECK: submit() consults exactly this, before spending any gas.
+  check("an open dispute is visible on that milestone", store.openDisputeFor(esc, 0) !== null);
+
+  // CONTROLS. "Blocked" would be worthless if it blocked everything.
+  check(
+    "a DIFFERENT milestone on the same escrow is not blocked",
+    store.openDisputeFor(esc, 1) === null,
+    "milestone 1 is free to deliver",
+  );
+  check(
+    "a different escrow is not blocked",
+    store.openDisputeFor(`esc-${randomUUID().slice(0, 8)}`, 0) === null,
+  );
+
   console.log(
     failures === 0
       ? "\nAll checks passed, including the different-account, different-dispute and empty-evidence controls.\n"

@@ -500,6 +500,31 @@ export async function submit(
 
   const index = milestoneIndex ?? (await resolveMilestone(escrowId));
 
+  /*
+   * Not while a panel is ruling on it.
+   *
+   * Nothing stopped a second delivery landing on a milestone whose dispute
+   * was open: the gas would be spent, a second submitMilestone would go on
+   * chain, and three arbiters already reading the first delivery would be
+   * deciding about a job that had quietly changed underneath them. Whatever
+   * they then ruled would be a ruling on the wrong thing.
+   *
+   * Checked BEFORE ensureGas and before any chain write, because a refusal
+   * that has already cost the freelancer their fee is not a refusal.
+   *
+   * A revision after the panel reports is still fine — this only closes the
+   * window while they are voting.
+   */
+  const open = store.openDisputeFor(escrowId, index);
+  if (open) {
+    throw new UserFacingError(
+      `Commission ${escrowId} is with a dispute panel right now, so this stage cannot be re-delivered until ` +
+        `they report. Three arbiters are reading the delivery that is already on record, and changing it ` +
+        `underneath them would make their ruling meaningless. Your statement to the panel is the way to add ` +
+        `to the record while it is open.`,
+    );
+  }
+
   const signer = signerFor(worker);
   await ensureGas(worker);
   try {

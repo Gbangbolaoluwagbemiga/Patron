@@ -1,0 +1,10 @@
+import "dotenv/config";
+import { createPublicClient, http, formatEther } from "viem";
+import { rpcUrl } from "../src/config.js";
+const pub = createPublicClient({ transport: http(rpcUrl) });
+const h = "0x25b2a2548835dbf5aa807f36ef88bef29d4348864253c61909fa81587b307b72" as const;
+const tx = await pub.getTransaction({ hash: h });
+console.log("  from  ", tx.from);
+console.log("  to    ", tx.to);
+console.log("  value ", formatEther(tx.value), "USDC");
+console.log("  input ", (tx.input ?? "0x").slice(0, 74));
