@@ -26,3 +26,7 @@ daemon/data/*.db
 # CIS-8 payload is generated locally and contains a signature — regenerate, do not commit
 daemon/scripts/cis8-register-payload.json
 .vercel/
+
+# The rendered demo (28 MB). The script, scene timings and the two scripts
+# that rebuild it from the live site are committed; the artefact is not.
+submission/video/*.mp4

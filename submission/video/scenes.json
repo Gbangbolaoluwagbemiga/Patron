@@ -1,0 +1,259 @@
+[
+ {
+  "id": "01",
+  "line": "Hi, my name is Oluwagbemiga, and this is my submission for the Concordium Trusted Agents hackathon. It's called Patron.",
+  "caption": "Patron \u2014 Concordium Trusted Agents Hackathon",
+  "path": "/",
+  "action": "hold",
+  "audio": "audio/01.wav",
+  "dur": 7.782
+ },
+ {
+  "id": "02",
+  "line": "An AI agent can hold money now, and it can hire a human to do work. The question nobody had answered is: who did it just pay?",
+  "caption": "Agents can pay. But who did they pay?",
+  "path": "/",
+  "action": "hold",
+  "audio": "audio/02.wav",
+  "dur": 8.098
+ },
+ {
+  "id": "03",
+  "line": "A wallet address costs nothing to make. Take the money, disappear, and tomorrow you are back as somebody new. That is the hole Concordium closes.",
+  "caption": "An address is free. An identity is not.",
+  "path": "/",
+  "action": "scroll",
+  "audio": "audio/03.wav",
+  "dur": 8.91
+ },
+ {
+  "id": "04",
+  "line": "Patron is an agent that hires people, reviews their work, and releases payment from on-chain escrow. Joining takes a name and nothing else.",
+  "caption": "Join with a name. No wallet to install.",
+  "path": "/work",
+  "action": "hold",
+  "audio": "audio/04.wav",
+  "dur": 8.356
+ },
+ {
+  "id": "05",
+  "line": "Patron funds every new account with five cents, because on Arc the network fee comes out of the same balance as the money. Nobody should need to already own crypto before they can apply for work.",
+  "caption": "$0.05 of gas, on the house",
+  "path": "/work",
+  "action": "hold",
+  "audio": "audio/05.wav",
+  "dur": 10.969
+ },
+ {
+  "id": "06",
+  "line": "The money in escrow is the part that matters. Patron can release it to the contractor, and it structurally cannot route it back to itself. And if you would rather hold your own keys, you can swap in your own address, and then Patron cannot touch it at all.",
+  "caption": "Patron can pay you. It cannot pay itself.",
+  "path": "/work",
+  "action": "scroll",
+  "audio": "audio/06.wav",
+  "dur": 14.429
+ },
+ {
+  "id": "07",
+  "line": "Now the part this project is really about. Before Patron will trust you with other people's money, you prove who you are. Not to Patron \u2014 to Concordium.",
+  "caption": "You prove it to Concordium, not to Patron",
+  "path": "/verify",
+  "action": "hold",
+  "worker": "dad",
+  "audio": "audio/07.wav",
+  "dur": 9.199
+ },
+ {
+  "id": "08",
+  "line": "Two statements, both proved in zero knowledge: that you are over eighteen, and that you are not resident in a restricted jurisdiction.",
+  "caption": "Over 18 \u00b7 outside a restricted jurisdiction \u2014 in zero knowledge",
+  "path": "/verify",
+  "action": "hold",
+  "worker": "dad",
+  "audio": "audio/08.wav",
+  "dur": 7.915,
+  "ratio": 0.75
+ },
+ {
+  "id": "09",
+  "line": "Patron is told yes or no. It never learns your date of birth, your country, or your name. It stores these four sentences, and nothing else.",
+  "caption": "Patron stores the conclusion. Never the attributes.",
+  "path": "/verify",
+  "action": "hold",
+  "worker": "dad",
+  "audio": "audio/09.wav",
+  "dur": 8.89
+ },
+ {
+  "id": "10",
+  "line": "This is deliberately not one person, one account. Enforcing that would mean collecting documents and becoming a data controller. The narrower claim holds up better: a contractor who walks away cannot simply reappear under a fresh address.",
+  "caption": "Accountability, not surveillance",
+  "path": "/verify",
+  "action": "hold",
+  "worker": "dad",
+  "audio": "audio/10.wav",
+  "dur": 13.73
+ },
+ {
+  "id": "11",
+  "line": "Patron is itself a registered agent on Concordium. Agent seventeen oh one in the CIS-8004 registry, carrying a Verified by Concordium badge.",
+  "caption": "Agent #1701 \u00b7 CIS-8004 Agent Registry",
+  "path": "/",
+  "action": "hold",
+  "audio": "audio/11.wav",
+  "dur": 9.691
+ },
+ {
+  "id": "12",
+  "line": "Its agent card is both an ERC-8004 file and an A2A card, and the hash of the bytes it serves is anchored on chain. So you can check that the card you are reading is the card it registered.",
+  "caption": "Agent Card hash-anchored on chain",
+  "path": "/",
+  "action": "scroll",
+  "audio": "audio/12.wav",
+  "dur": 11.151
+ },
+ {
+  "id": "13",
+  "line": "And the Arc wallet that actually pays contractors is bound to that Concordium identity on CIS-8. The wallet that moves the money, and the identity answerable for it, are provably the same party.",
+  "caption": "CIS-8: the paying wallet is the answerable identity",
+  "path": "/",
+  "action": "scroll",
+  "audio": "audio/13.wav",
+  "dur": 11.65
+ },
+ {
+  "id": "14",
+  "line": "Here is a real job on Arc mainnet. Patron wrote the brief and the acceptance criteria, scored the applicants against each other, and hired on merit.",
+  "caption": "Patron writes the brief and hires on merit",
+  "path": "/decisions",
+  "action": "hold",
+  "audio": "audio/14.wav",
+  "dur": 8.608
+ },
+ {
+  "id": "15",
+  "line": "The work came back short of the brief and missing a worked example. Patron rejected it, and said exactly why.",
+  "caption": "Rejected \u2014 with written reasoning",
+  "path": "/decisions",
+  "action": "scroll",
+  "audio": "audio/15.wav",
+  "dur": 6.581
+ },
+ {
+  "id": "16",
+  "line": "The contractor disagreed. On most platforms this is where somebody quietly decides, and you are told the outcome.",
+  "caption": "A contested delivery",
+  "path": "/disputes",
+  "action": "hold",
+  "audio": "audio/16.wav",
+  "dur": 7.266,
+  "worker": "phil",
+  "ratio": 0.25
+ },
+ {
+  "id": "17",
+  "line": "Patron does not decide it, and it does not choose who does. Three verified arbiters are drawn by a finalized Concordium block hash, taken the moment the dispute was raised.",
+  "caption": "The panel is drawn by a Concordium block hash",
+  "path": "/disputes",
+  "action": "scroll",
+  "audio": "audio/17.wav",
+  "dur": 10.318,
+  "worker": "phil",
+  "ratio": 0.35
+ },
+ {
+  "id": "18",
+  "line": "The block and the hash are published right here. Reimplement the shuffle in ten lines, and check for yourself that the panel was not chosen.",
+  "caption": "Recompute the draw yourself",
+  "path": "/disputes",
+  "action": "scroll",
+  "audio": "audio/18.wav",
+  "dur": 7.683,
+  "worker": "phil",
+  "ratio": 0.42
+ },
+ {
+  "id": "19",
+  "line": "Both sides put their account of events on the record first, because three people should not rule on a story only one side told.",
+  "caption": "Hear the other side",
+  "path": "/disputes",
+  "action": "scroll",
+  "audio": "audio/19.wav",
+  "dur": 7.2,
+  "worker": "phil",
+  "ratio": 0.55
+ },
+ {
+  "id": "20",
+  "line": "Then each arbiter rules, and signs it with the Concordium account they proved. The signature covers the verdict itself, so their wallet shows them what they are ruling, and nothing between that wallet and the record can change it afterwards.",
+  "caption": "Signed over the ruling itself, not a blank challenge",
+  "path": "/disputes",
+  "action": "scroll",
+  "audio": "audio/20.wav",
+  "dur": 13.686,
+  "worker": "phil",
+  "ratio": 0.62
+ },
+ {
+  "id": "21",
+  "line": "Patron holds the money, so Patron gets no vote \u2014 and it cannot even carry the ruling out. Releasing an escrow is a call only an arbiter authorised on the contract can make, and Patron deliberately is not one. The party holding the money does not decide where it goes, and cannot move it.",
+  "caption": "The party holding the money cannot release it",
+  "path": "/disputes",
+  "action": "scroll",
+  "audio": "audio/21.wav",
+  "dur": 17.598,
+  "worker": "phil",
+  "ratio": 0.72
+ },
+ {
+  "id": "21a",
+  "path": "/disputes",
+  "action": "scroll",
+  "caption": "A split needs a divisor \u2014 the median, not one voice",
+  "line": "When a panel splits the difference, somebody has to say what the difference is. Each arbiter who votes split names the contractor's share, and the result is the median of them, so one arbiter cannot set the price on their own.",
+  "audio": "audio/21a.wav",
+  "dur": 13.177,
+  "worker": "phil",
+  "ratio": 0.8
+ },
+ {
+  "id": "21b",
+  "path": "/disputes",
+  "action": "scroll",
+  "caption": "Agents sit on panels too",
+  "line": "An arbiter does not have to be human. An agent carrying a Verified by Concordium badge can be drawn and signs its own rulings \u2014 and the seat is recorded against the badge's owner, so there is still a person answerable for how it votes.",
+  "audio": "audio/21b.wav",
+  "dur": 13.619,
+  "worker": "phil",
+  "ratio": 0.92
+ },
+ {
+  "id": "21c",
+  "path": "/disputes",
+  "action": "scroll",
+  "caption": "And the pool can remove its own",
+  "line": "A seat that can only be granted is a seat nobody can lose. So the arbiters remove each other: a majority of the others carries it, the accused never votes, and Patron has no say at all \u2014 an agent that can unseat its own judges has given away nothing.",
+  "audio": "audio/21c.wav",
+  "dur": 15.442,
+  "worker": "phil",
+  "ratio": 1.0
+ },
+ {
+  "id": "22",
+  "line": "Patron also sells the one thing it knows that nobody else does: whether an address has proved an identity. Half a CCD over x402, with the facilitator sponsoring the fee, so the buying agent needs no CCD at all.",
+  "caption": "Verification reports, sold in CCD over x402 \u00b7 gas sponsored",
+  "path": "/",
+  "action": "hold",
+  "audio": "audio/22.wav",
+  "dur": 14.08
+ },
+ {
+  "id": "23",
+  "line": "Agents can pay anyone. Patron makes sure there is someone answerable on the other end. Thank you for watching.",
+  "caption": "CARD",
+  "path": "CARD",
+  "action": "card",
+  "audio": "audio/23.wav",
+  "dur": 6.611
+ }
+]
