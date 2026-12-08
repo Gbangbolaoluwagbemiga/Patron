@@ -3078,3 +3078,39 @@ body {
   border-color: var(--gold);
   background: color-mix(in srgb, var(--gold) 10%, transparent);
 }
+
+/* ── Radios and checkboxes are not text fields ────────────────────────────
+   The global `input` rule above sets width:100%, padding and a border — written
+   for text fields, but it matches every input there is. A radio stretched to
+   the full row width put the dot in the middle of the row and shoved its
+   label to the far right, which is how the verdict picker — Release, Refund,
+   Split — came to look broken on the one screen where an arbiter decides
+   where someone's money goes. Opting these two types out fixes it everywhere
+   rather than patching the one place it was noticed. */
+input[type="radio"],
+input[type="checkbox"] {
+  width: auto;
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  accent-color: var(--gold);
+  /* Optically aligned with the first line of the label beside it. */
+  margin-top: 2px;
+}
+
+input[type="radio"]:focus,
+input[type="checkbox"]:focus {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+  box-shadow: none;
+  background: none;
+}
+
+/* The label text takes the rest of the row, so a long blurb wraps under
+   itself instead of against the radio. */
+.dsp-choice > span {
+  flex: 1;
+  min-width: 0;
+}
