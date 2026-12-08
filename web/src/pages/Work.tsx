@@ -212,6 +212,23 @@ export default function Work() {
   const [recoverError, setRecoverError] = useState("");
   const [choices, setChoices] = useState<{ id: string; handle: string; address: string | null }[] | null>(null);
 
+  /**
+   * Forget this worker on this browser.
+   *
+   * Only the session id goes: the device id stays, so joining again from
+   * here is still recognised as the same device rather than silently
+   * creating a duplicate worker. Nothing on the server is touched — the
+   * account, its wallet and its money are untouched and one signature away.
+   */
+  function signOut() {
+    try {
+      window.localStorage.removeItem(STORAGE_KEY);
+    } catch {
+      /* private mode: the reload below still drops the in-memory session */
+    }
+    window.location.reload();
+  }
+
   async function recover() {
     setRecoverError("");
     setChoices(null);
@@ -435,6 +452,15 @@ export default function Work() {
     <div className="page">
       <div className="page-header">
         <h1>Hello, {me.handle}</h1>
+        {/* There was no way out.
+            "Sign in with Concordium" only renders when logged OUT, so anyone
+            holding more than one account — a contractor who also sits on
+            panels, or someone testing both sides of a dispute — had to clear
+            localStorage by hand to become somebody else. A session you can
+            enter and not leave is not a session. */}
+        <button className="tx-link" onClick={signOut} style={{ background: "none", border: 0, cursor: "pointer", color: "var(--muted)", padding: 0 }}>
+          sign out / switch account
+        </button>
       </div>
 
       <div className="stats" style={{ marginBottom: 34 }}>
