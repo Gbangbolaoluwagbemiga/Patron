@@ -2341,6 +2341,8 @@ async function treasuryBalance(): Promise<number> {
 
 /** True while every task in a pass is failing — i.e. the subgraph is unreachable. */
 let pollerDegraded = false;
+let degradedStreak = 0;
+let healthyStreak = 0;
 /** True once the LLM has reported a rate limit, so the warning is sent once, not every 15s. */
 let llmExhausted = false;
 
@@ -3122,15 +3124,39 @@ async function pollOnce() {
   // answering, and jobs simply stop moving with nothing on screen to say why.
   // Announce the outage ONCE, and announce recovery once, so the command
   // center can tell a viewer that Patron has gone blind rather than idle.
-  const nowDegraded = tasks.length > 0 && pollFailures >= tasks.length;
-  if (nowDegraded && !pollerDegraded) {
+  /*
+   * HYSTERESIS. One bad pass is not an outage.
+   *
+   * This was `pollFailures >= tasks.length`, which with one or two live
+   * commissions meant a SINGLE flaky RPC call declared total blindness — and
+   * the next pass, fifteen seconds later, declared recovery. The banner
+   * flapped continuously in front of anyone watching, which is worse than
+   * silence: an alert that cries wolf every quarter-minute trains people to
+   * ignore the one that matters.
+   *
+   * So a run of failures has to persist before it is called an outage, and
+   * recovery has to hold before it is called recovery.
+   */
+  const DEGRADE_AFTER = 4; // ≈1 minute of nothing working
+  const RECOVER_AFTER = 2; // ≈30s of it working again
+
+  const allFailed = tasks.length > 0 && pollFailures >= tasks.length;
+  if (allFailed) {
+    degradedStreak++;
+    healthyStreak = 0;
+  } else {
+    healthyStreak++;
+    degradedStreak = 0;
+  }
+
+  if (!pollerDegraded && degradedStreak >= DEGRADE_AFTER) {
     pollerDegraded = true;
     broadcast({
       type: "error",
       message: "Lost contact with the SecureFlow subgraph — jobs will not advance until it returns. Escrowed funds are unaffected.",
       timestamp: Date.now(),
     });
-  } else if (!nowDegraded && pollerDegraded) {
+  } else if (pollerDegraded && healthyStreak >= RECOVER_AFTER) {
     pollerDegraded = false;
     broadcast({ type: "error", message: "Subgraph contact restored — the guild master is reading the chain again.", timestamp: Date.now() });
   }

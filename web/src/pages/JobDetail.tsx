@@ -39,6 +39,28 @@ export default function JobDetail() {
     return () => window.clearInterval(t);
   }, [escrowId]);
 
+  /*
+   * The dispute, if there is one.
+   *
+   * A judge reading a commission needs the whole story in one place: what
+   * was asked for, what was delivered, why it was rejected, what each side
+   * then said about it, who was drawn to decide and how they ruled. Without
+   * this the page stopped at "rejected" and the most interesting half of the
+   * record lived on another route entirely.
+   */
+  const [dispute, setDispute] = useState<any | null>(null);
+  useEffect(() => {
+    if (!escrowId) return;
+    const load = () =>
+      fetch(`${DAEMON_URL}/api/disputes`)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => setDispute((d?.disputes ?? []).find((x: any) => x.escrowId === escrowId) ?? null))
+        .catch(() => {});
+    void load();
+    const t = window.setInterval(load, 15_000);
+    return () => window.clearInterval(t);
+  }, [escrowId]);
+
   const delivered = work.filter((m) => m.delivered);
 
   const task = tasks.find((t) => t.escrowId === escrowId);
@@ -202,6 +224,78 @@ export default function JobDetail() {
           )}
         </div>
       </div>
+
+      {dispute && (
+        <div className="panel" style={{ marginTop: 20 }}>
+          <h2>⚖️ This entry went to a dispute panel</h2>
+          <div className="panel-body">
+            <p style={{ margin: "0 0 10px", lineHeight: 1.6 }}>
+              <b>Raised by the {dispute.raisedBy}:</b> “{dispute.reason}”
+            </p>
+            <p style={{ margin: "0 0 14px", fontFamily: "ui-monospace, monospace", fontSize: 12.5, color: "var(--muted)", wordBreak: "break-all" }}>
+              Panel drawn from finalized Concordium block {dispute.seedBlockHash} at height {dispute.seedBlockHeight}.
+              Patron did not choose it — recompute the shuffle and check.
+            </p>
+
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 16 }}>
+              {dispute.panel.map((p: any) => {
+                const v = dispute.votes.find((x: any) => x.arbiter === p.handle);
+                return (
+                  <span key={p.id} className="pill">
+                    {p.handle} · {v ? v.verdict : "yet to rule"}
+                  </span>
+                );
+              })}
+            </div>
+
+            <h3 style={{ fontSize: 14, margin: "0 0 8px" }}>What each side said</h3>
+            {dispute.statements.length === 0 ? (
+              <div className="empty">Nothing on the record yet.</div>
+            ) : (
+              dispute.statements.map((st: any) => (
+                <div key={st.id} style={{ borderLeft: "2px solid var(--line)", padding: "2px 0 2px 14px", margin: "0 0 14px" }}>
+                  <div style={{ fontSize: 13 }}>
+                    <b>{st.handle ?? st.account.slice(0, 10) + "…"}</b>{" "}
+                    <span style={{ color: "var(--muted)" }}>the {st.role}</span>{" "}
+                    <span style={{ color: "var(--muted)", fontFamily: "ui-monospace, monospace", fontSize: 11.5 }}>
+                      {st.account.slice(0, 14)}…
+                    </span>
+                  </div>
+                  <p style={{ margin: "5px 0 0", fontSize: 14, lineHeight: 1.6 }}>{st.body}</p>
+                  {st.evidence?.length > 0 && (
+                    <ul style={{ margin: "8px 0 0", paddingLeft: 18, fontSize: 13 }}>
+                      {st.evidence.map((u: string) => (
+                        <li key={u}>
+                          <a href={u} target="_blank" rel="noreferrer noopener">{u}</a>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              ))
+            )}
+
+            <h3 style={{ fontSize: 14, margin: "16px 0 8px" }}>How they ruled</h3>
+            {dispute.votes.length === 0 ? (
+              <div className="empty">No rulings signed yet.</div>
+            ) : (
+              dispute.votes.map((v: any, i: number) => (
+                <div key={i} style={{ borderLeft: "2px solid var(--accent, #e3b23c)", padding: "2px 0 2px 14px", margin: "0 0 14px" }}>
+                  <div style={{ fontSize: 13 }}>
+                    <b>{v.arbiter}</b> <span style={{ color: "var(--muted)" }}>voted {v.verdict}</span>
+                  </div>
+                  <p style={{ margin: "5px 0 0", fontSize: 14, lineHeight: 1.6 }}>{v.reasoning}</p>
+                </div>
+              ))
+            )}
+            {dispute.outcome && (
+              <p style={{ marginTop: 14 }}>
+                <b>Outcome: {String(dispute.outcome).toUpperCase()}</b> — Patron executed this ruling; it did not make it.
+              </p>
+            )}
+          </div>
+        </div>
+      )}
 
       <div className="grid-2" style={{ marginTop: 20 }}>
         <div className="panel">
