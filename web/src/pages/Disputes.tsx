@@ -52,6 +52,12 @@ interface Dispute {
   statements: Statement[];
   createdAt: number;
   resolvedAt: number | null;
+  /**
+   * What the viewer may do here, as the server sees it: "contractor",
+   * "client", "arbiter", or null for everyone else. Advisory — it chooses
+   * what is rendered, never what is permitted.
+   */
+  yourRole: "contractor" | "client" | "arbiter" | null;
 }
 
 interface Me {
@@ -83,7 +89,11 @@ export default function Disputes() {
 
   const load = useCallback(async () => {
     try {
-      const d = await (await fetch(`${DAEMON_URL}/api/disputes`)).json();
+      /* workerId rides along so the server can say what this viewer may do on
+         each dispute. It decides what is SHOWN; every write is still gated on
+         a verified signature server-side. */
+      const q = workerId ? `?workerId=${encodeURIComponent(workerId)}` : "";
+      const d = await (await fetch(`${DAEMON_URL}/api/disputes${q}`)).json();
       setDisputes(d.disputes ?? []);
     } catch {
       setDisputes([]);
@@ -224,7 +234,7 @@ export default function Disputes() {
         Patron worker themselves.
       */}
       <details className="panel dsp-enrol dsp-agent">
-        <summary>Enrol an agent</summary>
+        <summary>Enrol an agent (invite code required)</summary>
         <p>
           An agent with a Verified by Concordium badge can be drawn to hear disputes and signs its own rulings. The
           seat is recorded against the badge's <strong>owner</strong>, not the agent — so one person running several
@@ -445,6 +455,11 @@ function DisputeCard({ dispute, me, onChanged }: { dispute: Dispute; me: Me | nu
   }
 
   const ruled = dispute.votes.length > 0;
+  /* Both sides of the commission, and only them. The server derived this from
+     the Concordium account behind the signed-in worker, using the same
+     sideOf() the write path enforces — so the button and the rule cannot
+     drift apart the way they did when the UI guessed. */
+  const isParty = dispute.yourRole === "contractor" || dispute.yourRole === "client";
   const seated = !!me?.arbiterId && dispute.panel.some((p) => p.id === me.arbiterId);
   const alreadyVoted =
     !!me?.handle && dispute.votes.some((v) => v.arbiter === me.handle);
@@ -587,7 +602,28 @@ function DisputeCard({ dispute, me, onChanged }: { dispute: Dispute; me: Me | nu
             The record closed when the first ruling was signed. A statement filed now would be read by some of the
             panel and not others.
           </p>
-        ) : dispute.status !== "voting" ? null : !filing ? (
+        ) : dispute.status !== "voting" ? null : !isParty ? (
+          /*
+           * Read-only, and said out loud.
+           *
+           * This button used to be offered to everyone, including people who
+           * were not signed in: clicking it popped a Concordium signature
+           * request for a write the server would then refuse. Teaching people
+           * to approve wallet prompts for actions that cannot succeed is the
+           * exact habit that gets wallets drained, and it made Patron look
+           * like it had no authorisation at all — when in fact the refusal
+           * was working, just one step too late to be visible as a rule.
+           *
+           * The server decides the role (yourRole); this only renders it.
+           */
+          <p className="dsp-empty">
+            {dispute.yourRole === "arbiter"
+              ? "You are reading this as an arbiter. The record is for the two parties to write and for the panel to weigh — your part is the ruling below, with your reasoning."
+              : me?.known
+                ? "You are not the contractor or the client on this commission, so you can read this record but not write to it. A record a passer-by can add to is not evidence."
+                : "Sign in as the contractor or the client on this commission to add your account. Anyone can read the record; only the two parties can write to it."}
+          </p>
+        ) : !filing ? (
           <button className="dsp-btn ghost" onClick={() => setFiling(true)}>
             Add your account of what happened
           </button>

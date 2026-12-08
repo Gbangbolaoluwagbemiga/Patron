@@ -1569,6 +1569,27 @@ const server = http.createServer(async (req, res) => {
 
   if (req.method === "GET" && url.pathname === "/api/disputes") {
     const rows = store.listDisputes(50);
+    /*
+     * What the viewer may DO here, decided by the server.
+     *
+     * The page used to offer "Add your account of what happened" to everyone,
+     * including people who were not signed in. fileStatement refused them —
+     * correctly, after checking the signature — but only AFTER the wallet had
+     * popped a signature request for an action that could never succeed. A
+     * site asking a stranger to sign something it will then reject teaches
+     * exactly the habit that gets people's wallets drained.
+     *
+     * So the role is computed here, from the same sideOf() the write path
+     * uses, and the UI renders from it. It is advisory only: it decides what
+     * is shown, never what is allowed. Every write is still gated on a
+     * verified signature server-side, because anything a browser is told is
+     * something a browser can lie about.
+     */
+    const viewerId = url.searchParams.get("workerId")?.trim() ?? "";
+    const viewer = viewerId ? store.getWorker(viewerId) : null;
+    const viewerAccount = viewer?.concordiumAccount ?? null;
+    const viewerSeat = viewerAccount ? store.arbiterByAccount(viewerAccount)?.id ?? null : null;
+
     return json(res, 200, {
       count: rows.length,
       disputes: rows.map((d) => ({
@@ -1597,6 +1618,12 @@ const server = http.createServer(async (req, res) => {
           reasoning: v.reasoning,
           at: new Date(v.castAt).toISOString(),
         })),
+        /* "contractor" | "client" | "arbiter" | null — advisory, see above. */
+        yourRole: viewerSeat && d.panel.includes(viewerSeat)
+          ? "arbiter"
+          : viewerAccount
+            ? disputes.sideOf(d, viewerAccount)
+            : null,
       })),
     });
   }

@@ -348,7 +348,7 @@ export interface VoteResult {
  * address alone would be no gate at all, since addresses are free; the whole
  * point of the identity layer is that the account behind one is not.
  */
-function sideOf(dispute: store.DisputeRow, account: string): store.StatementRole | null {
+export function sideOf(dispute: store.DisputeRow, account: string): store.StatementRole | null {
   const accountFor = (addr: string | null) =>
     addr ? (store.verificationForAddress(addr)?.account ?? null) : null;
   if (accountFor(dispute.contractorAddress) === account) return "contractor";
@@ -364,13 +364,18 @@ function sideOf(dispute: store.DisputeRow, account: string): store.StatementRole
  * other party had no way onto the record at all. Three people ruling on an
  * unanswered account is not a panel, it is an audience.
  *
- * Who may file: anyone who can sign with a Concordium account. Not restricted
- * to the two parties, because Patron frequently does not know who they are —
- * a dispute carries Arc addresses only when the caller supplied them, and the
- * first real one carried neither. Rather than pretend to an authorisation it
- * cannot perform, every statement is labelled with the account that signed it
- * and the panel weighs it accordingly. A claimed `role` is the filer's claim,
- * not Patron's finding, and the UI must say so.
+ * Who may file: the contractor and the client on this commission, and nobody
+ * else. This comment used to say the opposite — that anyone able to sign could
+ * file, because Patron often did not know who the parties were — and that
+ * stopped being true when raiseDispute began resolving both sides from the
+ * hire record and the escrow funder. The gate below is the behaviour; this
+ * paragraph is corrected to match it rather than left to contradict it.
+ *
+ * The role is Patron's finding, never the filer's claim: it is derived by
+ * sideOf() from the Concordium account behind the signature, so there is no
+ * field in which to assert being someone you are not. Where Patron genuinely
+ * cannot identify the parties, nobody may file — an open record is worth less
+ * than an empty one, because a panel cannot tell a party from a passer-by.
  *
  * One per account per dispute. Not for tidiness: an unlimited channel lets the
  * loudest party bury the other, which is the imbalance this is meant to fix.
