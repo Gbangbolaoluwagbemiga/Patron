@@ -13,6 +13,7 @@
  * linked account. It is deliberately the dumbest thing that is always true.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { DAEMON_URL } from "./api";
 
 interface Note {
@@ -27,6 +28,7 @@ interface Note {
 }
 
 const ICON: Record<string, string> = {
+  panel: "⚖️",
   dispute: "⚖️",
   reviewed: "📝",
   paid: "💰",
@@ -39,7 +41,19 @@ export default function Inbox({ collapsed }: { collapsed: boolean }) {
   const [unread, setUnread] = useState(0);
   const [open, setOpen] = useState(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
+  const btnRef = useRef<HTMLButtonElement | null>(null);
   const workerIdRef = useRef<string>("");
+  /*
+   * Measured, not CSS-anchored.
+   *
+   * The panel was absolutely positioned inside the rail at left:0, so a
+   * 380px drawer hanging off a 240px rail ran straight off the left edge of
+   * the screen — and off a COLLAPSED rail it was worse. The rail's width is
+   * a layout detail this component should not have to know, so it reads the
+   * button's actual position instead and places itself beside it in viewport
+   * space, clamped so it can never leave the window.
+   */
+  const [pos, setPos] = useState<{ left: number; bottom: number }>({ left: 76, bottom: 16 });
 
   /* Read the id on every poll, not once: signing in as another worker does
      not remount this component, and an inbox showing the previous person's
@@ -120,8 +134,28 @@ export default function Inbox({ collapsed }: { collapsed: boolean }) {
     };
   }, [open]);
 
+  function place() {
+    const r = btnRef.current?.getBoundingClientRect();
+    if (!r) return;
+    const W = Math.min(380, window.innerWidth - 32);
+    setPos({
+      left: Math.max(12, Math.min(r.right + 12, window.innerWidth - W - 12)),
+      bottom: Math.max(12, window.innerHeight - r.bottom),
+    });
+  }
+
+  /* Re-measure while it is open: collapsing the rail or resizing the window
+     both move the button out from under a panel pinned to stale numbers. */
+  useEffect(() => {
+    if (!open) return;
+    place();
+    window.addEventListener("resize", place);
+    return () => window.removeEventListener("resize", place);
+  }, [open, collapsed]);
+
   async function toggle() {
     const next = !open;
+    if (next) place();
     setOpen(next);
     if (next && unread > 0 && workerId) {
       /* Optimistic: the badge clearing instantly is the point of opening it.
@@ -142,8 +176,8 @@ export default function Inbox({ collapsed }: { collapsed: boolean }) {
   if (!workerId) return null;
 
   return (
-    <div className="inbox" ref={panelRef}>
-      <button className="inbox-btn" onClick={() => void toggle()} title="Notifications">
+    <div className="inbox">
+      <button ref={btnRef} className="inbox-btn" onClick={() => void toggle()} title="Notifications">
         <span className="nav-link-icon" aria-hidden="true">
           🔔
         </span>
@@ -152,9 +186,24 @@ export default function Inbox({ collapsed }: { collapsed: boolean }) {
         {collapsed && <span className="nav-tip">Notifications{unread > 0 ? ` (${unread})` : ""}</span>}
       </button>
 
-      {open && (
-        <div className="inbox-panel">
-          <div className="inbox-head">Notifications</div>
+      {/*
+        Rendered into document.body, not here.
+
+        position:fixed is only fixed to the VIEWPORT when no ancestor creates
+        a containing block — a transform, filter or will-change anywhere up
+        the rail does it, and then the panel is positioned against the rail
+        and cropped by its overflow. It measured 380px wide and painted 272,
+        with the page visible through the missing third. A portal puts it
+        beyond anything that can clip it.
+      */}
+      {open && createPortal(
+        <div className="inbox-panel" ref={panelRef} style={{ left: pos.left, bottom: pos.bottom }}>
+          <div className="inbox-head">
+            <span>Notifications</span>
+            <button className="inbox-x" onClick={() => setOpen(false)} aria-label="Close">
+              ×
+            </button>
+          </div>
           {notes.length === 0 ? (
             <p className="inbox-empty">
               Nothing yet. You'll be told here when you're hired, when your work is reviewed or paid, and if a
@@ -177,7 +226,8 @@ export default function Inbox({ collapsed }: { collapsed: boolean }) {
               </a>
             ))
           )}
-        </div>
+        </div>,
+        document.body,
       )}
 
       <style>{`
@@ -194,24 +244,40 @@ export default function Inbox({ collapsed }: { collapsed: boolean }) {
           border-radius: 999px; font-size: 11px; font-weight: 700; padding: 2px 6px;
         }
         .inbox-panel {
-          position: absolute; bottom: calc(100% + 8px); left: 0;
-          width: min(380px, 78vw); max-height: 56vh; overflow-y: auto; z-index: 60;
-          background: var(--panel, #10141d); border: 1px solid var(--line);
-          border-radius: 12px; box-shadow: 0 18px 50px rgba(0,0,0,.55); padding: 6px;
+          position: fixed;
+          width: min(380px, calc(100vw - 24px)); max-height: min(62vh, 560px);
+          overflow-y: auto; z-index: 400;
+          background: color-mix(in srgb, var(--panel, #10141d) 94%, black);
+          border: 1px solid var(--line);
+          border-radius: 14px; box-shadow: 0 24px 70px rgba(0,0,0,.6); padding: 6px;
+          /* Long titles were running straight out of the panel because flex
+             children do not shrink below their content width on their own. */
+          overflow-x: hidden; box-sizing: border-box;
+          animation: inbox-in .16s ease-out;
         }
+        @keyframes inbox-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
         .inbox-head {
+          position: sticky; top: 0; z-index: 1;
+          display: flex; align-items: center; justify-content: space-between;
           font-size: 11px; letter-spacing: .08em; text-transform: uppercase;
           color: var(--muted); padding: 10px 12px 8px;
+          background: inherit; border-bottom: 1px solid var(--line); margin-bottom: 4px;
         }
+        .inbox-x {
+          background: transparent; border: 0; color: var(--muted);
+          font-size: 18px; line-height: 1; cursor: pointer; padding: 0 2px;
+        }
+        .inbox-x:hover { color: var(--fg); }
         .inbox-empty { color: var(--muted); font-size: 13px; line-height: 1.55; margin: 0; padding: 4px 12px 14px; }
         .inbox-item {
-          display: block; padding: 11px 12px; border-radius: 9px;
+          display: block; padding: 11px 12px; border-radius: 9px; min-width: 0;
           color: var(--fg); text-decoration: none; border-left: 2px solid transparent;
         }
         .inbox-item:hover { background: rgba(255,255,255,.05); }
         .inbox-item.unread { border-left-color: var(--accent, #e3b23c); }
-        .inbox-item-head { display: flex; gap: 8px; align-items: baseline; font-size: 13.5px; }
-        .inbox-item p { margin: 5px 0 0; color: var(--muted); font-size: 12.5px; line-height: 1.5; white-space: pre-line; }
+        .inbox-item-head { display: flex; gap: 8px; align-items: baseline; font-size: 13.5px; min-width: 0; }
+        .inbox-item-head strong { min-width: 0; overflow-wrap: anywhere; }
+        .inbox-item p { margin: 5px 0 0; color: var(--muted); font-size: 12.5px; line-height: 1.5; white-space: pre-line; overflow-wrap: anywhere; }
         .inbox-item time { display: block; margin-top: 6px; color: var(--muted); font-size: 11px; opacity: .8; }
       `}</style>
     </div>
