@@ -10,7 +10,7 @@ Deadline: **9 Dec 2026, 23:59 UTC**. Form is behind "Submit Now" on the project 
 | 4 | Code | https://github.com/Gbangbolaoluwagbemiga/Patron | ready |
 | 5 | Live demo | https://patron-guild.vercel.app | ready |
 | 6 | Testnet link | see below | ready |
-| 7 | Demo video | — | BLOCKED: needs 3 enrolled arbiters |
+| 7 | Demo video | — | Recording — 26 scenes, ~4.1 min, against the live app |
 | 8 | Slides | — | not started |
 
 ## Testnet links (all verified on chain)

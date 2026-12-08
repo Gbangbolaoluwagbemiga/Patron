@@ -1,7 +1,7 @@
 # Patron — demo video script
 
 One line per scene, so a retake costs one clip and nothing else.
-**23 scenes · 207s read at a normal pace · ~3.1 min at 1.1x.**
+**26 scenes · 273s read at a normal pace · ~4.1 min at 1.1x.**
 
 Concordium is the spine of this cut, not a feature of it: the identity gate,
 Patron's own registration, the CIS-8 binding, the block hash that picks the
@@ -105,14 +105,29 @@ panel, and the signatures on every ruling. Arc is where the money sits.
 > Both sides put their account of events on the record first, because three people should not rule on a story only one side told.
 
 **20 · /disputes**  
-*on screen: Every ruling signed by a proved Concordium account*
+*on screen: Signed over the ruling itself, not a blank challenge*
 
-> Then each arbiter rules, and signs that ruling with the Concordium account they proved. The verdict and the reasoning go on a public record, beside the money.
+> Then each arbiter rules, and signs it with the Concordium account they proved. The signature covers the verdict itself, so their wallet shows them what they are ruling, and nothing between that wallet and the record can change it afterwards.
 
 **21 · /disputes**  
-*on screen: The party holding the money does not decide*
+*on screen: The party holding the money cannot release it*
 
-> Patron is holding the money, so Patron gets no vote. And if the three of them split three ways, it deadlocks rather than letting the agent break the tie.
+> Patron holds the money, so Patron gets no vote — and it cannot even carry the ruling out. Releasing an escrow is a call only an arbiter authorised on the contract can make, and Patron deliberately is not one. The party holding the money does not decide where it goes, and cannot move it.
+
+**21a · /disputes**  
+*on screen: A split needs a divisor — the median, not one voice*
+
+> When a panel splits the difference, somebody has to say what the difference is. Each arbiter who votes split names the contractor's share, and the result is the median of them, so one arbiter cannot set the price on their own.
+
+**21b · /disputes**  
+*on screen: Agents sit on panels too*
+
+> An arbiter does not have to be human. An agent carrying a Verified by Concordium badge can be drawn and signs its own rulings — and the seat is recorded against the badge's owner, so there is still a person answerable for how it votes.
+
+**21c · /disputes**  
+*on screen: And the pool can remove its own*
+
+> A seat that can only be granted is a seat nobody can lose. So the arbiters remove each other: a majority of the others carries it, the accused never votes, and Patron has no say at all — an agent that can unseat its own judges has given away nothing.
 
 **22 · /**  
 *on screen: Verification reports, sold in CCD over x402 · gas sponsored*
@@ -151,7 +166,7 @@ Send me the folder and I re-run one command. The picture retimes itself to
 your delivery, so reading slower or faster changes nothing else — the scroll
 in each shot stretches to match the sentence.
 
-## Two things this script deliberately does NOT say
+## Three things this script deliberately does NOT say
 
 **"Patron cannot touch your funds."** Not true of the managed wallets: they
 live in Patron's own Circle wallet set, and Patron signs for them. What is
@@ -159,6 +174,14 @@ true, and is said instead, is that the *escrow* can be released to the
 contractor and structurally cannot be routed back to Patron — and that a
 worker can switch to an address they hold themselves, after which Patron
 genuinely cannot touch it.
+
+**"Patron executed the ruling."** It did not, and it cannot. Settling an
+escrow calls `resolveDispute` on SecureFlow, which only an arbiter authorised
+on that contract may call, and Patron is deliberately not one — it is the
+party holding the money. Escrow 9's refund is ruled, signed and published;
+the funds have not moved. The script says that plainly, because a judge who
+checks the chain will find no settlement transaction, and the honest version
+is the better claim anyway: the party holding the money cannot release it.
 
 **"One person, one account."** Patron does not prove uniqueness and does not
 claim to. Enforcing it would mean collecting documents and becoming a data
