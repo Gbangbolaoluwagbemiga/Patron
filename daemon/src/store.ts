@@ -471,6 +471,38 @@ db.exec(`
    * moderator; a record of what each side says needs none of that, and the
    * unfairness being fixed here is one-sidedness, not lack of conversation.
    */
+  /*
+   * Notifications, addressed to a WALLET rather than a channel.
+   *
+   * Patron treated "notify someone" and "send a Telegram message" as the
+   * same act, so notifyWorkerByAddress ended with
+   *
+   *     if (worker.channel === "telegram") send(...)
+   *
+   * and silently dropped everything for anyone who joined on the web. Hired,
+   * approved, revision requested, paid, disputed — a web contractor had
+   * never received one of them, and nothing anywhere said so.
+   *
+   * So the notification is stored first and delivered second. Telegram
+   * becomes one channel out of two; the in-app inbox is the one that always
+   * works, because it needs nothing from the recipient.
+   *
+   * Addressed by Arc address because that is the identifier every call site
+   * already has — escrow events carry a wallet, not a person.
+   */
+  CREATE TABLE IF NOT EXISTS notifications (
+    id TEXT PRIMARY KEY,
+    address TEXT NOT NULL,              -- lower-cased Arc address of the recipient
+    kind TEXT NOT NULL,                 -- 'hired' | 'reviewed' | 'paid' | 'dispute' | ...
+    title TEXT NOT NULL,
+    body TEXT NOT NULL,
+    href TEXT,                          -- where to go to act on it
+    escrow_id TEXT,
+    created_at INTEGER NOT NULL,
+    read_at INTEGER
+  );
+  CREATE INDEX IF NOT EXISTS notifications_address ON notifications (address, created_at DESC);
+
   CREATE TABLE IF NOT EXISTS dispute_statements (
     id TEXT PRIMARY KEY,
     dispute_id TEXT NOT NULL,
@@ -1466,6 +1498,69 @@ export function insertVote(v: Omit<VoteRow, "castAt">): void {
     `INSERT INTO dispute_votes (id, dispute_id, arbiter_id, verdict, reasoning, challenge, signature, cast_at)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
   ).run(v.id, v.disputeId, v.arbiterId, v.verdict, v.reasoning, v.challenge, v.signature, Date.now());
+}
+
+export interface NotificationRow {
+  id: string;
+  address: string;
+  kind: string;
+  title: string;
+  body: string;
+  href: string | null;
+  escrowId: string | null;
+  createdAt: number;
+  readAt: number | null;
+}
+
+function toNotification(r: any): NotificationRow {
+  return {
+    id: r.id,
+    address: r.address,
+    kind: r.kind,
+    title: r.title,
+    body: r.body,
+    href: r.href ?? null,
+    escrowId: r.escrow_id ?? null,
+    createdAt: r.created_at,
+    readAt: r.read_at ?? null,
+  };
+}
+
+export function insertNotification(n: {
+  id: string;
+  address: string;
+  kind: string;
+  title: string;
+  body: string;
+  href?: string | null;
+  escrowId?: string | null;
+}): void {
+  db.prepare(
+    `INSERT INTO notifications (id, address, kind, title, body, href, escrow_id, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+  ).run(n.id, n.address.toLowerCase(), n.kind, n.title, n.body, n.href ?? null, n.escrowId ?? null, Date.now());
+}
+
+export function notificationsFor(address: string, limit = 30): NotificationRow[] {
+  const rows = db
+    .prepare(`SELECT * FROM notifications WHERE address = ? ORDER BY created_at DESC LIMIT ?`)
+    .all(address.toLowerCase(), limit) as any[];
+  return rows.map(toNotification);
+}
+
+export function unreadCount(address: string): number {
+  const r = db
+    .prepare(`SELECT COUNT(*) n FROM notifications WHERE address = ? AND read_at IS NULL`)
+    .get(address.toLowerCase()) as any;
+  return Number(r?.n ?? 0);
+}
+
+/** Mark everything this address has as read. Idempotent. */
+export function markNotificationsRead(address: string): number {
+  const r = db
+    .prepare(`UPDATE notifications SET read_at = ? WHERE address = ? AND read_at IS NULL`)
+    .run(Date.now(), address.toLowerCase());
+  return Number(r.changes);
 }
 
 export type StatementRole = "contractor" | "client";

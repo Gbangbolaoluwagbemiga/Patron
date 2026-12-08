@@ -218,16 +218,28 @@ const agent = new AgentClient((event) => {
   }
 
   if (event.type === "work_approved" && event.escrowId) {
-    void telegram.notifyWorkerForEscrow(event.escrowId, "✅ Your work was accepted. Payment is on its way to your wallet.");
+    notifyForEscrow(event.escrowId, {
+      kind: "reviewed",
+      title: "Your work was accepted",
+      body: "Payment is on its way to your wallet.",
+      href: "/work",
+    });
   }
   if ((event.type === "work_rejected" || event.type === "revision_requested") && event.escrowId) {
-    void telegram.notifyWorkerForEscrow(
-      event.escrowId,
-      `📝 Revision requested:\n\n${telegram.esc(event.decision?.reasoning ?? "See the ledger for details.")}\n\nSend an updated version when you're ready — the money stays locked in escrow either way.`,
-    );
+    notifyForEscrow(event.escrowId, {
+      kind: "reviewed",
+      title: "Revision requested",
+      body: `${event.decision?.reasoning ?? "See the ledger for details."}\n\nSend an updated version when you're ready — the money stays locked in escrow either way. If you think the work already meets the brief, you can dispute it.`,
+      href: "/work",
+    });
   }
   if (event.type === "payment_released" && event.escrowId) {
-    void telegram.notifyWorkerForEscrow(event.escrowId, `💰 Paid${event.amountUsdc ? ` — $${event.amountUsdc} USDC` : ""}. It's in your wallet now. /balance to see it.`);
+    notifyForEscrow(event.escrowId, {
+      kind: "paid",
+      title: `Paid${event.amountUsdc ? ` — $${event.amountUsdc} USDC` : ""}`,
+      body: "It's in your wallet now.",
+      href: "/work",
+    });
   }
   /**
    * Tell freelancers a job exists.
@@ -401,6 +413,61 @@ function readBody(req: http.IncomingMessage): Promise<string> {
     req.on("data", (c) => (raw += c));
     req.on("end", () => resolve(raw));
   });
+}
+
+/**
+ * Notify a party. Records first, delivers second.
+ *
+ * The old shape was `notifyWorkerByAddress -> if channel === "telegram"
+ * send()`, which meant every web contractor was told nothing, ever, about
+ * anything — and no call site could tell, because the function returned void
+ * either way. Storing the notification makes the in-app inbox the channel
+ * that always works, and Telegram an enhancement for people who linked it.
+ *
+ * Never throws: a notification failing must not fail the thing it is about.
+ */
+/**
+ * Notify whoever was hired for an escrow.
+ *
+ * The hire is read from the decision log, which is the one place recording
+ * who was accepted for which job — the same lookup Telegram already used, so
+ * no new bookkeeping, just a channel that works for everyone.
+ */
+function notifyForEscrow(
+  escrowId: string,
+  n: { kind: string; title: string; body: string; href?: string },
+): void {
+  const hire = store
+    .listDecisions(300)
+    .find((d: any) => d.task_id === escrowId && d.type === "applicant_accepted" && d.target);
+  if (hire?.target) notifyAddress({ ...n, address: hire.target as string, escrowId });
+}
+
+function notifyAddress(input: {
+  address: string | null | undefined;
+  kind: string;
+  title: string;
+  body: string;
+  href?: string;
+  escrowId?: string;
+}): void {
+  const addr = input.address?.trim();
+  if (!addr) return;
+  try {
+    store.insertNotification({
+      id: randomUUID(),
+      address: addr,
+      kind: input.kind,
+      title: input.title,
+      body: input.body,
+      href: input.href ?? null,
+      escrowId: input.escrowId ?? null,
+    });
+  } catch (err) {
+    console.error("[notify] could not record:", err instanceof Error ? err.message : err);
+  }
+  /* Telegram is now a bonus channel, not the channel. */
+  void telegram.notifyWorkerByAddress(addr, `${input.title}\n\n${input.body}`);
 }
 
 /** Where a notification sends someone to act. Overridable per deployment. */
@@ -1300,6 +1367,45 @@ const server = http.createServer(async (req, res) => {
    * user could be hired and then have no way to deliver, while the identical
    * account on Telegram could. Both doors are supposed to be the same door.
    */
+  /**
+   * A worker's notifications. The channel that works without Telegram.
+   *
+   * Keyed on workerId rather than address, because that is the only thing a
+   * browser holds — and it is already the credential for every other
+   * worker-scoped endpoint.
+   */
+  if (req.method === "GET" && url.pathname === "/api/notifications") {
+    const id = url.searchParams.get("workerId");
+    if (!id) return json(res, 400, { error: "workerId is required" });
+    const worker = store.getWorker(id);
+    if (!worker?.walletAddress) return json(res, 200, { unread: 0, notifications: [] });
+    return json(res, 200, {
+      unread: store.unreadCount(worker.walletAddress),
+      notifications: store.notificationsFor(worker.walletAddress, 30).map((n) => ({
+        id: n.id,
+        kind: n.kind,
+        title: n.title,
+        body: n.body,
+        href: n.href,
+        escrowId: n.escrowId,
+        read: n.readAt !== null,
+        at: new Date(n.createdAt).toISOString(),
+      })),
+    });
+  }
+
+  if (req.method === "POST" && url.pathname === "/api/notifications/read") {
+    try {
+      const b = JSON.parse(await readBody(req)) as { workerId?: string };
+      if (!b.workerId) return json(res, 400, { error: "workerId is required" });
+      const worker = store.getWorker(b.workerId);
+      if (!worker?.walletAddress) return json(res, 200, { marked: 0 });
+      return json(res, 200, { marked: store.markNotificationsRead(worker.walletAddress) });
+    } catch (err) {
+      return json(res, 400, { error: clientError(err) });
+    }
+  }
+
   if (req.method === "GET" && url.pathname === "/api/worker/mine") {
     const id = url.searchParams.get("id");
     if (!id) return json(res, 400, { error: "id is required" });
@@ -1578,7 +1684,23 @@ const server = http.createServer(async (req, res) => {
           `not vote. The money stays locked until they report.\n\n` +
           `⏳ You can put your side on the record until the FIRST ruling is signed. After that it closes.` +
           where;
-        void telegram.notifyWorkerForEscrow(d.escrowId, openNote);
+        notifyAddress({
+          address: d.contractorAddress,
+          kind: "dispute",
+          title: `A dispute was raised on commission ${d.escrowId}`,
+          body: openNote,
+          href: "/disputes",
+          escrowId: d.escrowId,
+        });
+        notifyAddress({
+          address: d.clientAddress,
+          kind: "dispute",
+          title: `A dispute was raised on commission ${d.escrowId}`,
+          body: openNote,
+          href: "/disputes",
+          escrowId: d.escrowId,
+        });
+        /* The client may be an agent with no worker row; Telegram still tries. */
         void telegram.notifyClientForEscrow(d.escrowId, openNote);
       }
 
@@ -1655,7 +1777,11 @@ const server = http.createServer(async (req, res) => {
             `\n\nEvery vote was signed by the Concordium account that arbiter proved. The full record: ${DISPUTES_URL}`
           : `⚖️ The panel on commission ${esc} is deadlocked — no verdict has a majority. Patron will not break ` +
             `a tie in a dispute over money it is holding, so the escrow stays locked. ${DISPUTES_URL}`;
-        void telegram.notifyWorkerForEscrow(esc, body);
+        const title = settled.outcome
+          ? `The panel ruled on commission ${esc}: ${settled.outcome.toUpperCase()}`
+          : `The panel on commission ${esc} is deadlocked`;
+        notifyAddress({ address: settled.dispute.contractorAddress, kind: "dispute", title, body, href: "/disputes", escrowId: esc });
+        notifyAddress({ address: settled.dispute.clientAddress, kind: "dispute", title, body, href: "/disputes", escrowId: esc });
         void telegram.notifyClientForEscrow(esc, body);
       }
 

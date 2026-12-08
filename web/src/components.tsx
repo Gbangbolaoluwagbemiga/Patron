@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import Inbox from "./Inbox";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { Link, NavLink, useLocation } from "react-router-dom";
@@ -330,6 +331,10 @@ export function Nav({ connected }: { connected: boolean }) {
           door are both persistent facts about the app rather than places to go,
           so they sit apart from the routes. */}
       <div className="sidebar-foot">
+        {/* Notifications first: it is the only thing here that can be waiting
+            for you, and a dispute's record closes on a deadline. */}
+        <Inbox collapsed={collapsed} />
+
         {/* The bot is a real second door into the product, not a footnote — it
             gets the brand colour and a border so it reads as somewhere to go. */}
         <a
