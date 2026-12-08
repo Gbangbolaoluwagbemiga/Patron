@@ -25,3 +25,4 @@ daemon/data/*.db
 
 # CIS-8 payload is generated locally and contains a signature — regenerate, do not commit
 daemon/scripts/cis8-register-payload.json
+.vercel/

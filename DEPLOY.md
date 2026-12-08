@@ -1,11 +1,13 @@
 # Deploying Patron
 
-**`git push` deploys nothing.** Neither service is connected to the repository.
+**`git push` deploys nothing.** Not the daemon, and not the web app either —
+it is easy to half-remember this as "Railway is manual, Vercel is automatic"
+and ship three web commits that never left the laptop. Neither service is connected to the repository.
 Verified against each provider's own API, not assumed:
 
 | Service | Where it runs | Source |
 |---|---|---|
-| `daemon/` | Railway — `patron-daemon-production.up.railway.app` | **No repo connected.** CLI uploads only. |
+| `daemon/` | Railway — `patron-daemon-production-9e41.up.railway.app` | **No repo connected.** CLI uploads only. |
 | `web/` | Vercel — `patron-guild.vercel.app` | CLI uploads only; every deployment in the list is CLI-triggered. |
 | `services/portfolio-check/` | Railway — `patron-portfolio-check-production.up.railway.app` | **No repo connected.** CLI uploads only. |
 
@@ -18,19 +20,32 @@ never received them. Pushing and waiting is not deploying.
 
 ```sh
 cd daemon
-railway up --detach --service 19932c82-7088-4a4f-a725-1b7d8909fe39
+railway up --detach --service 3d4938d8-cb3f-4573-a72a-2f94c9ee9fa8
 ```
 
 The service flag is required — the project has more than one service, and
 without it the CLI refuses rather than guessing.
 
+The id above was wrong in this file for a while (`19932c82…`, alongside the
+old hostname) and `railway up` answered `Service not found` — which reads
+like a permissions or login problem rather than a stale note. `railway status`
+in `daemon/` prints the live service id, url and volume; trust it over this
+file, and correct this file when they disagree.
+
 ## Deploy the web app
 
 ```sh
-cd web
-npm run build
+cd "$(git rev-parse --show-toplevel)"
 vercel deploy --prod --yes
 ```
+
+**From the repository root, not from `web/`.** The Vercel project's Root
+Directory is already set to `web`, so deploying from inside `web/` makes it
+look for `web/web` and fail with "The provided path … does not exist".
+Deploying from the root with no link fails differently — it tries to create a
+new project named after the folder and is rejected for the capital letter. The
+link lives in `web/.vercel/project.json`; copy it to `.vercel/project.json` at
+the root once and both problems go away.
 
 `--prod` moves the `patron-guild.vercel.app` alias. Confirm with
 `vercel inspect <deployment-url>` and check the Aliases block.
@@ -47,7 +62,7 @@ railway up --detach
 Do not trust that it shipped. Ask the daemon which build is answering:
 
 ```sh
-curl -s https://patron-daemon-production.up.railway.app/healthz
+curl -s https://patron-daemon-production-9e41.up.railway.app/healthz
 ```
 
 ```json
