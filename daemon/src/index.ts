@@ -12,7 +12,7 @@
 
 import http from "node:http";
 import { randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
-import { createPublicClient, http as viemHttp, formatEther, verifyMessage } from "viem";
+import { createPublicClient, decodeEventLog, http as viemHttp, formatEther, formatUnits, parseAbiItem, verifyMessage } from "viem";
 import { config, arcTestnet, rpcUrl, explorerAddress } from "./config.js";
 import { AgentClient, type AgentEvent } from "./agent/AgentClient.js";
 import { createPatronGateway } from "./circle/gateway.js";
@@ -348,6 +348,31 @@ function clientError(err: unknown): string {
   // the most useful sentence we have with a generic one.
   if (err instanceof workers.UserFacingError) return raw;
 
+  /*
+   * Ours already, and phrased for the person who hit it. The withdraw path
+   * composes a sentence naming the exact amount they can send and why, and
+   * this function was throwing it away in favour of a generic one — so a
+   * contractor was told "could not open this commission" about a withdrawal.
+   */
+  if (/the most you can withdraw|gas comes out of this same balance/i.test(raw)) return raw;
+
+  /*
+   * WHOSE wallet is empty matters.
+   *
+   * Circle reports a worker's wallet running out of gas as "insufficient
+   * native token balance in the wallet", and this rule matched it to the
+   * treasury — telling a freelancer that PATRON was broke when their own
+   * wallet needed a few cents for fees. They would then go and fund the wrong
+   * wallet, which is worse than no message at all. On Arc the gas and the
+   * money are the same token, so this is a routine state, not an edge case.
+   */
+  if (/insufficient native token|pending transactions/i.test(raw)) {
+    return (
+      "That wallet does not have enough USDC left to pay the network fee. On Arc the fee comes out of the same " +
+      "balance as the money, so a wallet spent down to nothing cannot send anything either."
+    );
+  }
+
   if (/insufficient|exceeds balance/i.test(raw)) {
     return "Patron's treasury doesn't hold enough USDC to fund this commission. Fund the treasury or lower the budget.";
   }
@@ -361,7 +386,13 @@ function clientError(err: unknown): string {
   if (/inconsistent brief|do not sum/i.test(raw)) {
     return "Could not produce a coherent brief from that instruction. Try stating the deliverable, budget, and deadline explicitly.";
   }
-  return "Could not open this commission. The failure has been logged.";
+  /*
+   * Said by every endpoint, not just the one that opens commissions — a
+   * failed withdrawal, application or submission all reported "could not open
+   * this commission", which sends someone looking at entirely the wrong
+   * thing. Generic has to mean generic.
+   */
+  return "That did not go through. The failure has been logged.";
 }
 
 function readBody(req: http.IncomingMessage): Promise<string> {
@@ -784,11 +815,57 @@ const server = http.createServer(async (req, res) => {
       if (!receipt || receipt.status !== "success") return json(res, 400, { error: "That transaction has not succeeded." });
 
       const treasury = config.circleWalletAddress.toLowerCase();
-      if ((tx.to ?? "").toLowerCase() !== treasury) return json(res, 400, { error: "That transaction did not pay Patron's treasury." });
-      if (tx.from.toLowerCase() !== b.from.toLowerCase()) return json(res, 400, { error: "That transaction was not sent from this address." });
-      if (tx.value <= 0n) return json(res, 400, { error: "That transaction moved no funds." });
+      if (tx.from.toLowerCase() !== b.from.toLowerCase()) {
+        return json(res, 400, { error: "That transaction was not sent from this address." });
+      }
 
-      const amount = Number(formatEther(tx.value)).toFixed(6);
+      /*
+       * ON ARC, USDC IS BOTH THE NATIVE ASSET AND AN ERC-20 — THE SAME MONEY.
+       *
+       * This used to accept only a native transfer: tx.to === treasury and
+       * tx.value > 0. Patron's OWN withdraw pays over the ERC-20 at
+       * 0x3600…, so a payment made by Patron's own code was rejected with
+       * "that transaction did not pay Patron's treasury" — about a
+       * transaction that paid Patron's treasury. Any client funding with
+       * ERC-20 USDC, which is what every wallet does by default, hit the
+       * same wall.
+       *
+       * The receipt's logs are read rather than the calldata, because a
+       * transfer can also arrive through a router or a batch where `to` is
+       * some other contract entirely. What matters is that the token moved
+       * and where it landed, which is exactly what the Transfer event says.
+       */
+      let amount: string | null = null;
+
+      if ((tx.to ?? "").toLowerCase() === treasury && tx.value > 0n) {
+        /* Native: 18 decimals, like any EVM value transfer. */
+        amount = Number(formatEther(tx.value)).toFixed(6);
+      } else {
+        const transferEvent = parseAbiItem(
+          "event Transfer(address indexed from, address indexed to, uint256 value)",
+        );
+        let total = 0n;
+        for (const log of receipt.logs) {
+          if (log.address.toLowerCase() !== config.usdcAddress.toLowerCase()) continue;
+          try {
+            const decoded = decodeEventLog({ abi: [transferEvent], data: log.data, topics: log.topics });
+            const args = decoded.args as unknown as { to: string; value: bigint };
+            if (args.to.toLowerCase() === treasury) total += args.value;
+          } catch {
+            /* Some other event from the same contract. Not ours, not an error. */
+          }
+        }
+        /* The ERC-20 is 6 decimals while the native asset is 18. Reading one
+           with the other's scale is a factor of a trillion, which is exactly
+           the kind of mistake that looks like a working deposit. */
+        if (total > 0n) amount = Number(formatUnits(total, 6)).toFixed(6);
+      }
+
+      if (!amount) {
+        return json(res, 400, {
+          error: "That transaction did not pay Patron's treasury — no USDC, native or ERC-20, landed there.",
+        });
+      }
       const credited = store.recordTreasuryEntry({
         id: randomUUID(),
         party: b.from,
