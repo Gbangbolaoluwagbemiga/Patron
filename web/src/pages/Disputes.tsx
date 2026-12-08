@@ -662,6 +662,23 @@ function DisputeCard({ dispute, me, onChanged }: { dispute: Dispute; me: Me | nu
   const yours = seated || isParty;
   const [open, setOpen] = useState(dispute.status === "voting" || yours);
 
+  /*
+   * Open it once we LEARN it is yours.
+   *
+   * useState runs its initializer on the first render only, and `me` arrives
+   * from /api/arbiter/me afterwards — so on first paint `yours` is always
+   * false and a resolved dispute of your own folded itself and stayed that
+   * way. The folded line said "yours" while the card was shut, which is how
+   * this was caught: the summary knew something the fold did not.
+   *
+   * Keyed on `yours` rather than on every render, so it opens when the
+   * answer changes and never re-opens a card someone has since collapsed by
+   * hand.
+   */
+  useEffect(() => {
+    if (yours) setOpen(true);
+  }, [yours]);
+
   return (
     <div className="panel dsp-card" data-open={open ? "yes" : "no"}>
       <div className="dsp-head">
