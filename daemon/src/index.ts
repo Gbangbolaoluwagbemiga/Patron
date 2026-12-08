@@ -1345,6 +1345,34 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
+  /**
+   * Worker ids, for operating the guild.
+   *
+   * /api/workers deliberately omits the id: it is the only credential a worker
+   * has, and publishing it would let anyone act as anyone. Operations still
+   * needs it — to move a wallet, to look up a session — so it lives here,
+   * behind the same admin token as the invites, and refuses outright when that
+   * token is not configured.
+   */
+  if (req.method === "GET" && url.pathname === "/api/admin/workers") {
+    const expected = process.env.PATRON_ADMIN_TOKEN?.trim();
+    if (!expected) return json(res, 503, { error: "PATRON_ADMIN_TOKEN is not set on this daemon." });
+    const given = (req.headers["x-admin-token"] as string | undefined)?.trim() ?? "";
+    const a = Buffer.from(given);
+    const b2 = Buffer.from(expected);
+    if (a.length !== b2.length || !timingSafeEqual(a, b2)) return json(res, 401, { error: "unauthorised" });
+    return json(res, 200, {
+      workers: store.listWorkers(200).map((w) => ({
+        id: w.id,
+        handle: w.handle,
+        address: w.walletAddress,
+        mode: w.mode,
+        concordiumAccount: w.concordiumAccount,
+        verifiedAt: w.verifiedAt,
+      })),
+    });
+  }
+
   if (req.method === "GET" && url.pathname === "/api/admin/invites") {
     const expected = process.env.PATRON_ADMIN_TOKEN?.trim();
     if (!expected) return json(res, 503, { error: "PATRON_ADMIN_TOKEN is not set on this daemon." });
