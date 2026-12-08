@@ -10,7 +10,17 @@ import { chainId } from "../config.js";
  * exists for exactly this; it was simply not being used here.
  */
 import { UserFacingError } from "../workers/service.js";
-import { drawPanel, NotEnoughArbiters, PANEL_SIZE, tally, voteMessage, type Verdict } from "./panel.js";
+import {
+  clampBps,
+  DEFAULT_SPLIT_BPS,
+  drawPanel,
+  NotEnoughArbiters,
+  PANEL_SIZE,
+  splitShareBps,
+  tally,
+  voteMessage,
+  type Verdict,
+} from "./panel.js";
 
 /**
  * The dispute channel.
@@ -317,6 +327,8 @@ export interface VoteInput {
   challenge: string;
   /** Whatever the Concordium wallet returned from signMessage. */
   signature: unknown;
+  /** On a split, the contractor's share in basis points. Ignored otherwise. */
+  splitBps?: unknown;
 }
 
 export interface VoteResult {
@@ -502,7 +514,15 @@ export async function castVote(input: VoteInput): Promise<VoteResult> {
     throw new UserFacingError("A ruling needs written reasoning. It goes on the public record beside the money.");
   }
 
-  const message = voteMessage(dispute.id, input.verdict, input.challenge);
+  /*
+   * The share is part of what gets signed, so it is settled BEFORE the
+   * message is built. A number that travels beside a signature instead of
+   * inside it is a number anyone on the path can change, and this one decides
+   * where real money goes.
+   */
+  const splitBps =
+    input.verdict === "split" ? clampBps(Number(input.splitBps ?? DEFAULT_SPLIT_BPS)) : null;
+  const message = voteMessage(dispute.id, input.verdict, input.challenge, splitBps);
   /*
    * Checked against the SIGNING account, which is who holds the pen — for an
    * agent, the agent itself. Accountability still points at
@@ -513,10 +533,14 @@ export async function castVote(input: VoteInput): Promise<VoteResult> {
    * signer while recording the owner is what makes an autonomous ruling still
    * attributable to a person.
    */
+  /* Bound to the full ruling, not the bare challenge: the signature now
+     attests to THIS verdict and THIS share, not merely to someone holding
+     the account at the time. */
   const check = await concordium.verifySignedChallenge(
     arbiter.signingAccount,
     input.signature as any,
     input.challenge,
+    message,
   );
 
   if (check.verdict === "unknown") {
@@ -532,6 +556,7 @@ export async function castVote(input: VoteInput): Promise<VoteResult> {
     disputeId: dispute.id,
     arbiterId: arbiter.id,
     verdict: input.verdict,
+    splitBps,
     reasoning: input.reasoning.trim(),
     challenge: input.challenge,
     signature: JSON.stringify({ message, signature: input.signature }),
@@ -549,6 +574,8 @@ export async function castVote(input: VoteInput): Promise<VoteResult> {
 
 export interface Settlement {
   outcome: Verdict | null;
+  /** The contractor's share in basis points when the outcome is a split. */
+  splitBps: number | null;
   deadlocked: boolean;
   dispute: store.DisputeRow;
   rulings: { arbiter: string; verdict: Verdict; reasoning: string }[];
@@ -576,7 +603,7 @@ export function settle(
   }));
 
   if (dispute.status === "resolved") {
-    return { outcome: dispute.outcome, deadlocked: false, dispute, rulings };
+    return { outcome: dispute.outcome, splitBps: splitShareBps(votes), deadlocked: false, dispute, rulings };
   }
 
   if (!t.outcome) {
@@ -594,10 +621,13 @@ export function settle(
         dispute.escrowId,
       );
     }
-    return { outcome: null, deadlocked: t.deadlocked, dispute, rulings };
+    return { outcome: null, splitBps: null, deadlocked: t.deadlocked, dispute, rulings };
   }
 
   store.resolveDisputeRow(dispute.id, t.outcome);
+
+  /* On a split, the divisor the panel actually named. */
+  const share = t.outcome === "split" ? splitShareBps(votes) : null;
 
   /*
    * Hand the job back to the normal pipeline. A task left at "disputed" after
@@ -612,14 +642,17 @@ export function settle(
   onDecision?.(
     `Dispute ${dispute.id} on escrow ${dispute.escrowId} milestone ${dispute.milestoneIndex} resolved: ` +
       `${t.outcome.toUpperCase()} by ${t.counts[t.outcome]} of ${dispute.panel.length}. ` +
+      (share === null ? "" : `The contractor's share is ${(share / 100).toFixed(2)}%, the median of the shares the split voters named. `) +
       rulings.map((r) => `${r.arbiter} voted ${r.verdict} — "${r.reasoning}"`).join(" ") +
       ` Every vote was signed by a Concordium account that proved a real person stands behind it, and the panel ` +
-      `was drawn from block ${dispute.seedBlockHash}. Patron executes this ruling; it did not make it.`,
+      `was drawn from block ${dispute.seedBlockHash}. The ruling is final and Patron had no vote in it. ` +
+      `Moving the escrow to match requires an arbiter authorised on the SecureFlow contract — Patron is ` +
+      `deliberately not one, so it cannot settle a dispute over money it is holding.`,
     dispute.escrowId,
   );
 
-  return { outcome: t.outcome, deadlocked: false, dispute: store.getDispute(dispute.id)!, rulings };
+  return { outcome: t.outcome, splitBps: share, deadlocked: false, dispute: store.getDispute(dispute.id)!, rulings };
 }
 
-export { NotEnoughArbiters, PANEL_SIZE, tally, voteMessage };
+export { DEFAULT_SPLIT_BPS, NotEnoughArbiters, PANEL_SIZE, splitShareBps, tally, voteMessage };
 export type { Verdict };

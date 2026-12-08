@@ -193,14 +193,64 @@ export function tally(votes: { verdict: Verdict }[], panelSize = PANEL_SIZE): Ta
   };
 }
 
-/** The message an arbiter signs. Readable, so a wallet popup is not a blind approval. */
-export function voteMessage(disputeId: string, verdict: Verdict, challenge: string): string {
-  return [
-    `Patron dispute ruling`,
-    `dispute: ${disputeId}`,
-    `verdict: ${verdict}`,
-    `challenge: ${challenge}`,
-  ].join("\n");
+/**
+ * How a SPLIT is actually divided.
+ *
+ * "split" was a verdict the panel could reach and the system could not carry
+ * out: the contract settles a dispute as two explicit amounts —
+ * resolveDispute(escrow, milestone, freelancerAmount, clientAmount) — and
+ * nothing anywhere decided what those amounts were. A third of the ballot
+ * meant "divide it" with no divisor.
+ *
+ * So an arbiter voting split names the contractor's share, and the panel's
+ * share is the MEDIAN of the ones who voted split. Median, not mean, because
+ * one arbiter typing 0 or 100 should not drag the result: with three seats a
+ * single outlier cannot move the median at all, which is the same reason the
+ * verdict itself is decided by majority rather than by averaging opinions.
+ *
+ * Where nobody named a share, it is an even divide — stated here rather than
+ * left as an accident of an empty list.
+ */
+export const DEFAULT_SPLIT_BPS = 5_000; // half, in basis points
+
+export function splitShareBps(votes: { verdict: Verdict; splitBps?: number | null }[]): number {
+  const named = votes
+    .filter((v) => v.verdict === "split" && typeof v.splitBps === "number")
+    .map((v) => clampBps(v.splitBps as number))
+    .sort((a, b) => a - b);
+  if (named.length === 0) return DEFAULT_SPLIT_BPS;
+  const mid = Math.floor(named.length / 2);
+  /* Even count: the lower of the two middles, so the result is always a share
+     an arbiter actually named rather than one nobody voted for. */
+  return named.length % 2 === 1 ? named[mid]! : named[mid - 1]!;
+}
+
+/** Shares outside 0–100% are not opinions, they are mistakes. */
+export function clampBps(bps: number): number {
+  if (!Number.isFinite(bps)) return DEFAULT_SPLIT_BPS;
+  return Math.min(10_000, Math.max(0, Math.round(bps)));
+}
+
+/**
+ * The message an arbiter signs. Readable, so a wallet popup is not a blind
+ * approval.
+ *
+ * The split share is part of it. It has to be: the share decides where real
+ * money goes, and a number that rides alongside an unsigned signature is a
+ * number anyone between the wallet and the daemon can change.
+ */
+export function voteMessage(
+  disputeId: string,
+  verdict: Verdict,
+  challenge: string,
+  splitBps?: number | null,
+): string {
+  const lines = [`Patron dispute ruling`, `dispute: ${disputeId}`, `verdict: ${verdict}`];
+  if (verdict === "split") {
+    lines.push(`contractor share: ${(clampBps(splitBps ?? DEFAULT_SPLIT_BPS) / 100).toFixed(2)}%`);
+  }
+  lines.push(`challenge: ${challenge}`);
+  return lines.join("\n");
 }
 
 export function newId(): string {

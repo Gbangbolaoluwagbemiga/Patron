@@ -461,6 +461,23 @@ export async function verifySignedChallenge(
   account: string,
   signature: AccountTransactionSignature,
   claimedChallenge: string,
+  /**
+   * The exact text the signature must cover, when it is more than the bare
+   * challenge.
+   *
+   * An arbiter's ruling used to be signed as a bare challenge: the verdict,
+   * the reasoning and the contractor's share travelled beside the signature
+   * rather than inside it, so a valid signature attested only that someone
+   * controlled the account at that moment — not to what they had ruled.
+   * Anything between the wallet and the database could have recorded a
+   * different verdict under a signature that still verified.
+   *
+   * Pass the full ruling text here and the signature covers it. The challenge
+   * is still consumed either way, so one challenge still buys one action, and
+   * the challenge is embedded in the bound text so replay protection is not
+   * weakened by binding.
+   */
+  boundMessage?: string,
 ): Promise<ProofResult> {
   const issued = consume(claimedChallenge);
   if (!issued) {
@@ -472,5 +489,9 @@ export async function verifySignedChallenge(
       blockHeight: null,
     };
   }
-  return checkAccountControl(account, signature, issued);
+  return checkAccountControl(
+    account,
+    signature,
+    boundMessage ? { ...issued, challenge: boundMessage } : issued,
+  );
 }

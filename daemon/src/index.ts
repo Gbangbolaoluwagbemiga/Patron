@@ -1616,8 +1616,15 @@ const server = http.createServer(async (req, res) => {
           arbiter: store.getArbiter(v.arbiterId)?.handle ?? v.arbiterId,
           verdict: v.verdict,
           reasoning: v.reasoning,
+          /* The share this arbiter named, not the panel's result — shown
+             beside their ruling so a reader sees the spread the median came
+             from rather than only the number it produced. */
+          splitBps: v.splitBps,
           at: new Date(v.castAt).toISOString(),
         })),
+        /* The panel's divisor on a split. Null on release and refund, where
+           it is not a question. */
+        splitBps: d.outcome === "split" ? disputes.splitShareBps(store.votesFor(d.id)) : null,
         /* "contractor" | "client" | "arbiter" | null — advisory, see above. */
         yourRole: viewerSeat && d.panel.includes(viewerSeat)
           ? "arbiter"
@@ -1792,6 +1799,31 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
+  /**
+   * The exact text an arbiter must sign for a ruling.
+   *
+   * The client could build this string itself, but then two copies of the
+   * format would have to stay identical forever, and the day they drifted
+   * every ruling would fail to verify — or worse, verify against the wrong
+   * text. The server owns the format and hands it over; the browser signs
+   * what it is given and sends it back to be checked against a fresh
+   * construction of the same thing.
+   */
+  if (req.method === "POST" && url.pathname === "/api/disputes/vote/message") {
+    try {
+      const b = JSON.parse(await readBody(req)) as Record<string, any>;
+      const message = disputes.voteMessage(
+        String(b.disputeId ?? ""),
+        b.verdict,
+        String(b.challenge ?? ""),
+        b.verdict === "split" ? Number(b.splitBps ?? disputes.DEFAULT_SPLIT_BPS) : null,
+      );
+      return json(res, 200, { message });
+    } catch (err) {
+      return json(res, 500, { error: clientError(err) });
+    }
+  }
+
   if (req.method === "POST" && url.pathname === "/api/disputes/vote") {
     try {
       const b = JSON.parse(await readBody(req)) as Record<string, any>;
@@ -1802,6 +1834,7 @@ const server = http.createServer(async (req, res) => {
         reasoning: String(b.reasoning ?? ""),
         challenge: String(b.challenge ?? ""),
         signature: b.signature,
+        splitBps: b.splitBps,
       });
       const settled = disputes.settle(out.dispute.id, (reasoning, target) =>
         store.recordDecision({

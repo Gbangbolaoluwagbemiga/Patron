@@ -26,6 +26,8 @@ interface Vote {
   verdict: Verdict;
   reasoning: string;
   at: string;
+  /** The share THIS arbiter named, if they voted split. */
+  splitBps?: number | null;
 }
 
 interface Statement {
@@ -59,6 +61,8 @@ interface Dispute {
    * what is rendered, never what is permitted.
    */
   yourRole: "contractor" | "client" | "arbiter" | null;
+  /** On a split outcome, the contractor's share in basis points. */
+  splitBps: number | null;
   /* Null on disputes raised before both sides were resolved from the hire
      record and the escrow funder. Where they are unknown, NOBODY can file —
      so the page must not promise an answer that cannot come. */
@@ -378,6 +382,16 @@ export default function Disputes() {
         .dsp-vote[data-v="split"] { border-left-color: var(--gold); }
         .dsp-vote-who { font-size: 13.5px; color: var(--text); font-weight: 600; }
         .dsp-vote-why { font-size: 14px; color: var(--muted); margin: 4px 0 0; line-height: 1.55; }
+        .dsp-vote-share { font-weight: 400; color: var(--muted); }
+        /* The divisor a split needs. */
+        .dsp-split {
+          margin: 0 0 14px; padding: 12px 14px;
+          border: 1px solid var(--border); border-radius: var(--radius-sm);
+        }
+        .dsp-split label { display: block; font-size: 14px; margin-bottom: 8px; }
+        .dsp-split label span { color: var(--muted); }
+        .dsp-split input[type="range"] { width: 100%; accent-color: var(--gold); padding: 0; border: 0; background: none; }
+        .dsp-split p { margin: 8px 0 0; font-size: 12.5px; color: var(--faint); line-height: 1.5; }
 
         .dsp-outcome {
           margin: 20px 0 0; padding: 14px 18px; border-radius: var(--radius-sm);
@@ -432,6 +446,9 @@ export default function Disputes() {
 
 function DisputeCard({ dispute, me, onChanged }: { dispute: Dispute; me: Me | null; onChanged: () => void }) {
   const [verdict, setVerdict] = useState<Verdict | null>(null);
+  /* Default to an even divide: the commonest intent, and the value the panel
+     falls back to if nobody names one. */
+  const [splitPct, setSplitPct] = useState(50);
   const [reasoning, setReasoning] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -514,7 +531,31 @@ function DisputeCard({ dispute, me, onChanged }: { dispute: Dispute; me: Me | nu
       const issued = await (await fetch(`${DAEMON_URL}/api/verify/challenge`)).json();
       if (!issued?.challenge) throw new Error(issued?.error ?? "Could not reach the Concordium node.");
 
-      const signature = await wallet.signMessage(account, issued.challenge);
+      /*
+       * Sign the RULING, not a bare challenge.
+       *
+       * A signature over the challenge alone attested only that someone held
+       * this account at that moment — the verdict and the contractor's share
+       * rode beside it, unsigned, and could have been recorded as something
+       * else. The server owns the exact text so two copies of the format
+       * cannot drift apart, and the wallet popup now shows the arbiter what
+       * they are actually ruling rather than a hex string.
+       */
+      const built = await (
+        await fetch(`${DAEMON_URL}/api/disputes/vote/message`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            disputeId: dispute.id,
+            verdict,
+            challenge: issued.challenge,
+            splitBps: Math.round(splitPct * 100),
+          }),
+        })
+      ).json();
+      if (!built?.message) throw new Error(built?.error ?? "Could not prepare the ruling to sign.");
+
+      const signature = await wallet.signMessage(account, built.message);
 
       const res = await fetch(`${DAEMON_URL}/api/disputes/vote`, {
         method: "POST",
@@ -526,6 +567,7 @@ function DisputeCard({ dispute, me, onChanged }: { dispute: Dispute; me: Me | nu
           reasoning,
           challenge: issued.challenge,
           signature,
+          splitBps: Math.round(splitPct * 100),
         }),
       });
       const body = await res.json();
@@ -625,6 +667,9 @@ function DisputeCard({ dispute, me, onChanged }: { dispute: Dispute; me: Me | nu
               <div key={i} className="dsp-vote" data-v={v.verdict}>
                 <div className="dsp-vote-who">
                   {v.arbiter} voted {v.verdict}
+                  {v.verdict === "split" && typeof v.splitBps === "number" && (
+                    <span className="dsp-vote-share"> · {(v.splitBps / 100).toFixed(0)}% to the contractor</span>
+                  )}
                 </div>
                 <p className="dsp-vote-why">“{v.reasoning}”</p>
               </div>
@@ -634,7 +679,24 @@ function DisputeCard({ dispute, me, onChanged }: { dispute: Dispute; me: Me | nu
 
         {dispute.status === "resolved" && (
           <div className="dsp-outcome">
-            Resolved: <strong>{dispute.outcome}</strong>. Patron executed this ruling; it did not make it.
+            Resolved: <strong>{dispute.outcome}</strong>
+            {dispute.outcome === "split" && typeof dispute.splitBps === "number" && (
+              <>
+                {" "}
+                — <strong>{(dispute.splitBps / 100).toFixed(0)}%</strong> to the contractor, the median of the
+                shares the split voters named
+              </>
+            )}
+            .{" "}
+            {/* This read "Patron executed this ruling". It did not, and
+                cannot: settling an escrow calls resolveDispute on SecureFlow,
+                which only an arbiter authorised on that contract may do, and
+                Patron deliberately is not one — it is the party holding the
+                money. The ruling is final and published; moving the funds to
+                match is a separate act by someone who is not holding them. */}
+            Patron had no vote in it, and cannot move the escrow itself: settling calls the SecureFlow contract,
+            which only an authorised on-chain arbiter may do. The party holding the money does not get to release
+            it.
           </div>
         )}
 
@@ -778,6 +840,36 @@ function DisputeCard({ dispute, me, onChanged }: { dispute: Dispute; me: Me | nu
                 </label>
               ))}
             </div>
+            {/*
+              A split needs a divisor.
+              The contract settles a dispute as two explicit amounts, so
+              "split" was a verdict the panel could reach and nothing could
+              carry out. Each arbiter voting split names a share; the panel's
+              result is the MEDIAN of those, so one arbiter typing 0 or 100
+              cannot drag it.
+            */}
+            {verdict === "split" && (
+              <div className="dsp-split">
+                <label htmlFor={`split-${dispute.id}`}>
+                  Contractor gets <strong>{splitPct}%</strong>
+                  <span> · client gets {100 - splitPct}%</span>
+                </label>
+                <input
+                  id={`split-${dispute.id}`}
+                  type="range"
+                  min={0}
+                  max={100}
+                  step={5}
+                  value={splitPct}
+                  onChange={(e) => setSplitPct(Number(e.target.value))}
+                />
+                <p>
+                  Your figure, not the panel's. The outcome is the median of the shares every split voter names, so
+                  a single outlier cannot move it.
+                </p>
+              </div>
+            )}
+
             <textarea
               className="dsp-why"
               placeholder="Why. Name the acceptance criteria that were or were not met."

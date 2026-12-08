@@ -566,6 +566,23 @@ function reconcileDisputedTasks() {
 reconcileDisputedTasks();
 
 /**
+ * split_bps on an existing dispute_votes table.
+ *
+ * Rulings cast before a split had a divisor keep NULL, which reads exactly as
+ * what it is: that arbiter never named a share. splitShareBps() treats an
+ * empty set as an even divide, so an old split still settles rather than
+ * becoming unexecutable.
+ */
+function addSplitShareColumn() {
+  const cols = db.prepare(`PRAGMA table_info(dispute_votes)`).all() as { name: string }[];
+  if (cols.length > 0 && !cols.some((c) => c.name === "split_bps")) {
+    db.exec(`ALTER TABLE dispute_votes ADD COLUMN split_bps INTEGER`);
+    console.log("[store] added split_bps to dispute_votes");
+  }
+}
+addSplitShareColumn();
+
+/**
  * Reconstruct deliveries that were never written down.
  *
  * Until work_submitted existed, the log recorded Patron REVIEWING work but
@@ -1543,6 +1560,14 @@ export interface VoteRow {
   reasoning: string;
   challenge: string;
   signature: string;
+  /**
+   * On a SPLIT, the contractor's share in basis points — 5000 is half.
+   * Null on release and refund, where the share is not a question.
+   *
+   * The contract settles a dispute as two explicit amounts, so "split" was
+   * previously a verdict the panel could reach and nothing could carry out.
+   */
+  splitBps: number | null;
   castAt: number;
 }
 
@@ -1554,9 +1579,19 @@ export function insertVote(v: Omit<VoteRow, "castAt">): void {
    * whoever submitted last.
    */
   db.prepare(
-    `INSERT INTO dispute_votes (id, dispute_id, arbiter_id, verdict, reasoning, challenge, signature, cast_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-  ).run(v.id, v.disputeId, v.arbiterId, v.verdict, v.reasoning, v.challenge, v.signature, Date.now());
+    `INSERT INTO dispute_votes (id, dispute_id, arbiter_id, verdict, reasoning, challenge, signature, split_bps, cast_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  ).run(
+    v.id,
+    v.disputeId,
+    v.arbiterId,
+    v.verdict,
+    v.reasoning,
+    v.challenge,
+    v.signature,
+    v.verdict === "split" ? v.splitBps ?? null : null,
+    Date.now(),
+  );
 }
 
 export interface NotificationRow {
@@ -1716,6 +1751,7 @@ export function votesFor(disputeId: string): VoteRow[] {
     reasoning: r.reasoning,
     challenge: r.challenge,
     signature: r.signature,
+    splitBps: r.split_bps ?? null,
     castAt: r.cast_at,
   }));
 }
