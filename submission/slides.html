@@ -9,7 +9,7 @@ body{background:#0b0e14;font-family:-apple-system,system-ui,sans-serif;color:#f5
   letter-spacing:.22em}
 .slide.title{align-items:center;text-align:center}
 .slide.split{flex-direction:row;align-items:center;gap:46px}
-.col{flex:0 0 46%;display:flex;flex-direction:column}
+.col{flex:0 0 46%;min-width:0;max-width:46%;display:flex;flex-direction:column;overflow-wrap:anywhere}
 h1{font-family:Georgia,'Times New Roman',serif;font-size:88px;line-height:1.05;letter-spacing:-.02em}
 h1.close{font-size:64px;max-width:16ch}
 h2{font-family:Georgia,serif;font-size:48px;line-height:1.18;margin-bottom:24px}
@@ -29,10 +29,10 @@ blockquote{margin-top:14px;padding:15px 20px;border-left:3px solid #f2c15c;backg
 table{border-collapse:collapse;width:100%;margin:8px 0 4px}
 td{padding:12px 0;border-bottom:1px solid rgba(255,255,255,.10);font-size:19px;vertical-align:top}
 td:first-child{color:#6f6b78;width:28%;font-size:14px;letter-spacing:.07em;text-transform:uppercase;padding-top:15px}
-code{font-family:'IBM Plex Mono',ui-monospace,Menlo,monospace;font-size:16px;color:#f2c15c}
+code{overflow-wrap:anywhere;font-family:'IBM Plex Mono',ui-monospace,Menlo,monospace;font-size:16px;color:#f2c15c}
 /* Screenshots carry the slide: framed, never stretched, cropped from the top
    so the heading of the panel is always the part you see. */
-figure.shot{flex:1 1 54%;max-height:560px;overflow:hidden;border:1px solid rgba(255,255,255,.10);border-radius:14px;
+figure.shot{flex:1 1 54%;min-width:0;max-height:560px;overflow:hidden;border:1px solid rgba(255,255,255,.10);border-radius:14px;
   background:#070a0f;box-shadow:0 26px 70px rgba(0,0,0,.55);display:flex;flex-direction:column}
 figure.shot img{width:100%;display:block;object-fit:cover;object-position:top center;max-height:506px}
 figure.shot.tall img{object-position:center}
