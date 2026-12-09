@@ -33,6 +33,15 @@ interface Identity {
   onChainHash: string | null;
   hashMatches: boolean | null;
   reasons: string[];
+  x402?: {
+    enabled: boolean;
+    route: string;
+    priceMicroCcd: string;
+    payTo: string | null;
+    facilitator: string;
+    network: string;
+    sponsored: boolean;
+  };
 }
 
 const short = (s: string | null, head = 10, tail = 6) =>
@@ -118,6 +127,40 @@ export default function AgentIdentity() {
           </dd>
         </div>
       </dl>
+
+      {/*
+        The selling side, in CCD.
+        Patron does not only prove identity, it sells the one thing it knows
+        that nobody else does — whether an Arc address has proved a Concordium
+        identity — over x402 on Concordium, with the facilitator paying the
+        fee so a buying agent needs no CCD at all. Another integration that
+        worked for weeks and appeared nowhere in the product.
+      */}
+      {id.x402?.enabled && (
+        <div className="agent-x402">
+          <h3>And it sells what it knows, in CCD</h3>
+          <p>
+            Any agent can buy a verification report over <strong>x402 on Concordium</strong> —{" "}
+            <strong>{(Number(id.x402.priceMicroCcd) / 1_000_000).toFixed(2)} CCD</strong> for{" "}
+            <code>{id.x402.route}</code>. The facilitator sponsors the transaction fee, so the buying agent needs
+            no CCD of its own.
+          </p>
+          <dl className="agent-id-grid">
+            <div>
+              <dt>Network</dt>
+              <dd><code>{id.x402.network}</code></dd>
+            </div>
+            <div>
+              <dt>Paid to</dt>
+              <dd title={id.x402.payTo ?? ""}><code>{short(id.x402.payTo)}</code></dd>
+            </div>
+            <div>
+              <dt>Fee payer</dt>
+              <dd>the Concordium facilitator — <span className="agent-id-ok">sponsored</span></dd>
+            </div>
+          </dl>
+        </div>
+      )}
 
       {/* The honest footnote. A reader who checks this and finds it stale
           should have been told where to look rather than discovering it. */}

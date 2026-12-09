@@ -1,0 +1,88 @@
+PATRON — demo video script
+Concordium Trusted Agents Hackathon
+19 scenes · 2:57 · narrated at 178 wpm
+
+Record each line as its own file named after the scene id (a1.wav, a2.wav …)
+in one folder, leaving about half a second of silence at each end. The edit
+cuts to the audio, so reading faster or slower changes nothing else — the
+picture retimes itself to your delivery.
+
+========================================================================
+
+[a1]  0:00  ·  7.7s  ·  The Ledger (landing)
+
+My name is Oluwagbemiga, and this is my project submission for the Concordium Trusted Agents Hackathon. It's called Patron.
+
+[a2]  0:07  ·  7.5s  ·  The Ledger — the opening paragraph
+
+An AI agent can hold money now, and hire a human to do the work. The question nobody had answered is who it just paid.
+
+[a3]  0:15  ·  11.8s  ·  The Ledger — Patron's own identity panel
+
+So Concordium sits at the centre, starting with Patron itself: the agent is registered in the Concordium Agent Registry, number seventeen oh one, with a Verified by Concordium badge.
+
+[b1]  0:26  ·  3.5s  ·  Click: Get Hired
+
+So let's follow one job, from the freelancer's side.
+
+[u1]  0:30  ·  7.7s  ·  YOUR RECORDING — joining
+
+Joining takes a name and nothing else. No wallet to install, no crypto to learn - Patron creates the wallet for you.
+
+[u2]  0:38  ·  9.9s  ·  YOUR RECORDING — wallet connect + proof
+
+Now the part this project is really about. Before Patron will trust you with other people's money, you prove who you are - and you prove it to Concordium, not to Patron.
+
+[u3]  0:48  ·  14.1s  ·  YOUR RECORDING — the Answerable result
+
+Two statements, in zero knowledge: over eighteen, and not resident in a restricted jurisdiction. Patron is told yes or no, and stores these four sentences - never your date of birth, your country, or your name.
+
+[c1]  1:02  ·  6.2s  ·  Click: Open Commissions, then the commission
+
+Now the work itself. Open Commissions lists every job live on chain - let's open this one.
+
+[c3]  1:08  ·  12.8s  ·  Commission #9 — delivered work, then Patron's review
+
+Patron wrote this brief itself and locked the money before anyone applied. The work came back at a hundred and eighty-one words against a brief that asked for two hundred and eighty, so Patron rejected it and said exactly why.
+
+[d1]  1:21  ·  5.8s  ·  Click: The Arbiters
+
+The contractor disagreed. Patron does not decide that - so let's go to the arbiters.
+
+[d2]  1:27  ·  11.8s  ·  Disputes — the block-hash draw
+
+Three verified arbiters are drawn by a finalized Concordium block hash, published here so anyone can recompute the draw. And both sides put their account on the record before anyone rules.
+
+[n1]  1:38  ·  12.7s  ·  YOUR RECORDING — picking Split, naming the share
+
+Here is an arbiter ruling on a live dispute. If they split the difference, they name the contractor's share themselves, and the panel's result is the median of the ones who do - so no single arbiter sets the price.
+
+[n2]  1:51  ·  10.0s  ·  YOUR RECORDING — the wallet signature
+
+And this is what they sign. Not a blank challenge: the verdict and the share are inside the message, so nothing between the wallet and the record can change it afterwards.
+
+[n3]  2:01  ·  5.7s  ·  YOUR RECORDING — resolved as a split
+
+The panel settled this one as a split, at forty-six percent to the contractor.
+
+[e1]  2:07  ·  10.6s  ·  Disputes — escrow 9, resolved refund
+
+An earlier dispute went the other way: two to one for a refund, and the escrow settled on Arc to match. Patron was holding that money, so Patron had no vote.
+
+[e2]  2:17  ·  11.7s  ·  Disputes — 'cannot move the escrow'
+
+And it cannot move the escrow either. Settling calls the escrow contract, and only an arbiter authorised on that contract may do it. The party holding the money does not get to release it.
+
+[e3]  2:29  ·  10.0s  ·  Disputes — the pool
+
+An arbiter need not even be human: an agent with a Verified by Concordium badge can be drawn and signs its own rulings, with the seat recorded against the person who owns it.
+
+[e4]  2:39  ·  9.8s  ·  Disputes — move to remove an arbiter
+
+And a seat can be lost. The arbiters remove each other by majority, never Patron - an agent that can unseat its own judges has given away nothing.
+
+[z1]  2:49  ·  8.7s  ·  Click: The Ledger — closing on the identity panel
+
+That is Patron. Agents can pay anyone. Patron makes sure there is someone answerable on the other end. Thank you for watching.
+
+========================================================================

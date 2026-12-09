@@ -1856,6 +1856,25 @@ const server = http.createServer(async (req, res) => {
           ? checked.cardSha256.toLowerCase() === checked.onChainHash.toLowerCase()
           : null,
       reasons: checked?.reasons ?? ["could not reach the Concordium Agent Registry"],
+
+      /*
+       * The other half of the Concordium integration, and the half nothing in
+       * the app mentioned: Patron SELLS over x402 on Concordium, priced in
+       * CCD, with the facilitator paying the transaction fee. A buying agent
+       * needs no CCD of its own. Surfaced for the same reason as the badge —
+       * a capability nobody can see is one nobody can credit.
+       */
+      x402: {
+        enabled: ccdx402.isConfigured(),
+        route: ccdx402.ROUTE,
+        priceMicroCcd: process.env.CONCORDIUM_X402_PRICE_MICROCCD?.trim() || "500000",
+        payTo: process.env.CONCORDIUM_ACCOUNT?.trim() || null,
+        facilitator:
+          process.env.CONCORDIUM_X402_FACILITATOR_URL?.trim() ||
+          "https://x402-facilitator.testnet.concordium.com",
+        network: ccdx402.CCD_TESTNET_CAIP2,
+        sponsored: true,
+      },
     });
   }
 
