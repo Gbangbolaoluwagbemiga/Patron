@@ -13,7 +13,7 @@
 import http from "node:http";
 import { randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { createPublicClient, decodeEventLog, http as viemHttp, formatEther, formatUnits, parseAbiItem, verifyMessage } from "viem";
-import { config, arcTestnet, rpcUrl, explorerAddress } from "./config.js";
+import { config, arcTestnet, rpcUrl, explorerAddress, chainId as arcChainId } from "./config.js";
 import { AgentClient, type AgentEvent } from "./agent/AgentClient.js";
 import { createPatronGateway } from "./circle/gateway.js";
 import { createPatronPaywall, ORDER_FEE_USDC } from "./circle/x402-seller.js";
@@ -1813,6 +1813,51 @@ const server = http.createServer(async (req, res) => {
      The pool removes its own. Patron is not in this loop at all: an agent
      able to unseat the judges of disputes over money it holds has taken
      back the power the panel exists to give away. */
+
+  /**
+   * Patron's own identity on Concordium, read from the chain.
+   *
+   * The strongest Concordium claim this project makes — that the agent is
+   * itself registered, badged, and bound to the wallet that pays people —
+   * lived only in the README. Someone browsing the app, or watching a demo
+   * of it, saw no evidence of any of it. A registry integration nobody can
+   * see is, to a reader, the same as one that is not there.
+   *
+   * Verified live rather than printed from config: the badge is checked
+   * against the Agent Registry on every call, so this panel says what the
+   * chain says today, not what was true when it was written.
+   */
+  if (req.method === "GET" && url.pathname === "/api/agent/identity") {
+    const badge = process.env.CONCORDIUM_BADGE?.trim() || "JyP9X1292fn3vnWcEyqnn";
+    let checked: Awaited<ReturnType<typeof concordium.checkBadge>> | null = null;
+    try {
+      checked = await concordium.checkBadge(badge);
+    } catch (err) {
+      console.error("[identity] badge check failed:", err instanceof Error ? err.message : err);
+    }
+    return json(res, 200, {
+      agentId: process.env.CONCORDIUM_AGENT_ID?.trim() || "1701",
+      badge,
+      registry: process.env.CONCORDIUM_CIS8004?.trim() || "12802,0",
+      cis8: process.env.CONCORDIUM_CIS8?.trim() || "12801,0",
+      network: concordium.network,
+      arcWallet: process.env.CIRCLE_WALLET_ADDRESS ?? null,
+      arcChainId,
+      /* null when the registry could not be reached — the page says
+         "could not reach" rather than quietly showing a stale yes. */
+      verdict: checked?.verdict ?? null,
+      ownerAccount: checked?.ownerAccount ?? null,
+      agentWallet: checked?.agentWallet ?? null,
+      agentUri: checked?.agentUri ?? null,
+      cardSha256: checked?.cardSha256 ?? null,
+      onChainHash: checked?.onChainHash ?? null,
+      hashMatches:
+        checked?.cardSha256 && checked?.onChainHash
+          ? checked.cardSha256.toLowerCase() === checked.onChainHash.toLowerCase()
+          : null,
+      reasons: checked?.reasons ?? ["could not reach the Concordium Agent Registry"],
+    });
+  }
 
   if (req.method === "GET" && url.pathname === "/api/arbiter/removals") {
     return json(res, 200, {

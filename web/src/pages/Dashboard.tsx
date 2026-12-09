@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { useDaemon } from "../daemon-context";
 import { PipelineFlow, PostQuest, StatsBar, TaskCard, Treasury } from "../components";
 import { IconBolt, IconMap } from "../Icon";
+import AgentIdentity from "../AgentIdentity";
 
 export default function Dashboard() {
   const { tasks, decisions, payments, lastEvent, refresh, wallet, refreshWallet } = useDaemon();
@@ -31,6 +32,8 @@ export default function Dashboard() {
       </div>
 
       <StatsBar tasks={tasks} payments={payments} />
+
+      <AgentIdentity />
 
       <Treasury wallet={wallet} onFunded={refreshWallet} />
 
