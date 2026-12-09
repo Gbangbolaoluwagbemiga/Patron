@@ -182,7 +182,7 @@ export default function Inbox({ collapsed }: { collapsed: boolean }) {
    */
   if (!workerId) {
     return (
-      <a className="inbox-btn inbox-signedout" href="/work" title="Sign in to see your notifications">
+      <a className="inbox-signedout" href="/work" title="Sign in to see your notifications">
         <span className="nav-link-icon" aria-hidden="true">
           🔔
         </span>
@@ -255,8 +255,31 @@ export default function Inbox({ collapsed }: { collapsed: boolean }) {
           color: var(--fg); font: inherit; padding: 9px 10px; border-radius: 10px;
         }
         .inbox-btn:hover { background: rgba(255,255,255,.05); }
-        .inbox-signedout { opacity: .55; text-decoration: none; }
-        .inbox-signedout:hover { opacity: 1; }
+        /*
+          Signed out, this sat next to the Telegram button as a bare
+          underlined link — the only unstyled thing in the rail, and it read
+          as a mistake rather than an invitation. It is the same KIND of
+          control as the button beside it, so it gets the same shape: quieter,
+          because it is a prompt rather than a destination.
+        */
+        .inbox-signedout {
+          display: flex; align-items: center; gap: 11px;
+          padding: 11px 13px; border-radius: 10px;
+          font-size: 13.5px; font-weight: 600;
+          color: var(--muted); text-decoration: none;
+          background: transparent;
+          border: 1px dashed color-mix(in srgb, var(--gold) 26%, transparent);
+          transition: color .18s ease, background .18s ease, border-color .18s ease, transform .18s ease;
+        }
+        .inbox-signedout:hover {
+          color: var(--gold);
+          background: var(--gold-dim);
+          border-color: color-mix(in srgb, var(--gold) 50%, transparent);
+          border-style: solid;
+          transform: translateY(-1px);
+        }
+        .inbox-signedout .nav-link-icon { width: 20px; filter: grayscale(1); opacity: .75; transition: filter .18s ease, opacity .18s ease; }
+        .inbox-signedout:hover .nav-link-icon { filter: none; opacity: 1; }
         .inbox-badge {
           margin-left: auto; min-width: 20px; text-align: center;
           background: var(--accent, #e3b23c); color: #11151f;
