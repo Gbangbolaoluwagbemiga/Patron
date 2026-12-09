@@ -3225,3 +3225,67 @@ input[type="checkbox"]:focus {
   font-size: 12.5px;
   color: var(--gold);
 }
+
+/* ── Wallet choice, one click in ──────────────────────────────────────────
+   The wallet still has to be picked rather than inherited — several
+   extensions race for window.ethereum and one of them reports itself as
+   another — but seven announced wallets became seven buttons across the
+   card, which read as a logo parade. The choice now opens on demand. */
+.wallet-sheet {
+  display: grid;
+  gap: 4px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--panel) 92%, black);
+  min-width: 230px;
+}
+
+.wallet-sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--muted);
+  padding: 2px 4px 8px;
+}
+
+.wallet-sheet-x {
+  background: none;
+  border: 0;
+  color: var(--muted);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0 2px;
+}
+
+.wallet-sheet-x:hover { color: var(--text); }
+
+.wallet-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 13.5px;
+  cursor: pointer;
+  text-align: left;
+}
+
+.wallet-row:hover { background: rgba(255, 255, 255, 0.06); }
+.wallet-row img { border-radius: 5px; }
+.wallet-row-dot {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--gold-dim);
+  border: 1px solid color-mix(in srgb, var(--gold) 40%, transparent);
+}

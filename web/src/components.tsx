@@ -547,6 +547,8 @@ export function StatsBar({ tasks, payments }: { tasks: TaskRow[]; payments: Paym
 // ── Treasury (+ real wallet-connect funding) ─────────────────────────────────
 export function Treasury({ wallet, onFunded }: { wallet: WalletInfo | null; onFunded: () => void }) {
   const [copied, setCopied] = useState(false);
+  /* The wallet choice is a step, not a wall of buttons. */
+  const [pickerOpen, setPickerOpen] = useState(false);
   const [amount, setAmount] = useState("5");
   const [fundedTx, setFundedTx] = useState<string | null>(null);
   const [crediting, setCrediting] = useState(false);
@@ -722,23 +724,44 @@ export function Treasury({ wallet, onFunded }: { wallet: WalletInfo | null; onFu
                 not use. Listing what actually announced itself is the only way
                 out of that, and it is one click either way.
               */}
-              {wallets.length > 1 ? (
-                <div className="wallet-picker">
+              {/*
+                One button, and the choice behind it.
+                The reasoning above still holds — the wallet must be picked,
+                not inherited — but seven extensions announcing themselves
+                became seven buttons splayed across the card, reading as a
+                parade of logos rather than a thing to do. The choice now
+                lives one click in, and only when there is a choice to make.
+              */}
+              {wallets.length > 1 && pickerOpen ? (
+                <div className="wallet-sheet">
+                  <div className="wallet-sheet-head">
+                    <span>Which wallet?</span>
+                    <button className="wallet-sheet-x" onClick={() => setPickerOpen(false)} aria-label="Close">
+                      ×
+                    </button>
+                  </div>
                   {wallets.map((w) => (
                     <button
                       key={w.rdns}
-                      className="wallet-pick-btn"
-                      onClick={() => connect(w.rdns)}
+                      className="wallet-row"
+                      onClick={() => {
+                        setPickerOpen(false);
+                        connect(w.rdns);
+                      }}
                       disabled={connecting}
                       title={w.rdns}
                     >
-                      {w.icon && <img src={w.icon} alt="" width={16} height={16} />}
-                      {connecting ? "…" : w.name}
+                      {w.icon ? <img src={w.icon} alt="" width={20} height={20} /> : <span className="wallet-row-dot" />}
+                      <span>{w.name}</span>
                     </button>
                   ))}
                 </div>
               ) : (
-                <button className="treasury-connect-btn" onClick={() => connect(wallets[0]?.rdns)} disabled={connecting}>
+                <button
+                  className="treasury-connect-btn"
+                  onClick={() => (wallets.length > 1 ? setPickerOpen(true) : connect(wallets[0]?.rdns))}
+                  disabled={connecting}
+                >
                   {connecting ? "Connecting…" : "Connect Wallet"}
                 </button>
               )}
