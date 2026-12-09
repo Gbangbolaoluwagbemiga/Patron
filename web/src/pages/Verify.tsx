@@ -243,6 +243,24 @@ export default function Verify() {
         </div>
       </div>
 
+      {/* Always the next question, so it is answered before it is asked -- and
+          answered honestly. Claiming one-person-one-account here would be a
+          lie the rest of the system contradicts. */}
+      <div className="panel vfy-sybil">
+        <h2>This is not one person, one account</h2>
+        <p>
+          Patron is not claiming you can only hold one account, and it could not enforce that without collecting
+          documents and becoming a data controller over them. One Concordium identity can stand behind several
+          accounts, and Patron has no way to tell that it does.
+        </p>
+        <p>
+          What it does change is the price. <strong>An address is free; an identity is not.</strong> Arriving a
+          second time under a new name means proving who you are to an issuer again, with a real document — not
+          generating a new keypair. And if an account ever has to be answered for, there is a person behind it who
+          can be reached. That is a weaker promise than uniqueness, and one we can actually keep.
+        </p>
+      </div>
+
       <div className="keycard vfy-key">
         {status?.required ? (
           <>
@@ -316,6 +334,16 @@ export default function Verify() {
         .vfy-list-keep li::before { content: "◇"; color: var(--faint); }
         .vfy-list strong { color: var(--text); }
 
+        .vfy-sybil { margin-top: 18px; }
+        .vfy-sybil h2 {
+          font-family: var(--serif); font-size: 17px; font-weight: 600; margin: 0 0 12px;
+          letter-spacing: -0.01em;
+        }
+        .vfy-sybil p {
+          color: var(--muted); line-height: 1.65; font-size: 14.5px; margin: 0 0 11px; max-width: 78ch;
+        }
+        .vfy-sybil p:last-child { margin-bottom: 0; }
+        .vfy-sybil strong { color: var(--gold); font-weight: 600; }
         .vfy-key { margin-top: 22px; font-size: 15px; }
         .vfy-key strong { color: var(--gold); font-weight: 600; }
 

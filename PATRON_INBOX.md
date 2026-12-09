@@ -184,7 +184,7 @@ withdraw, marketplace listing, `patron-mcp`. Inbox + vision beats all four combi
 |---|---|
 | Signer refactor breaks working code | It goes first, on day one, with the e2e loop as the check. |
 | Circle wallet quota/latency on testnet | Provision 10 on day two. Fallback: encrypted hot wallets in SQLite (weaker custody story, but it ships). |
-| Sybil — one person, ten accounts | One identity = one wallet; lean on per-address on-chain rating history. Have the answer ready. |
+| Sybil — one person, ten accounts | Do NOT claim one identity = one wallet; it is false, and the rest of the project says so. One Concordium identity can derive many accounts and Patron cannot link them. The honest answer: this is not a uniqueness claim, it is a cost-and-accountability claim. A wallet is free, an identity is not, so flooding the pool means passing a real identity check every time — and whoever is behind a seat can be reached if it has to be answered for. |
 | "Testnet USDC isn't money" | Say it first. Consider paying two people something real out of band so we can say that honestly too. |
 | Live demo depends on wifi | Record a clean run as backup and play it if the room is bad. |
 | Public jobs mean unscripted applicants | Mostly a feature — real untrusted input for the injection defense. But test it before Demo Day rather than discovering it live. |

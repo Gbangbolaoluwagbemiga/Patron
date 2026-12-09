@@ -47,6 +47,20 @@ import { GrpcWebFetchTransport } from "@protobuf-ts/grpcweb-transport";
  * stands between this and a production deployment. Concordium lets Patron
  * satisfy it while holding nothing it would have to protect.
  *
+ * ON SYBIL, SINCE IT IS ALWAYS THE NEXT QUESTION
+ *
+ * One identity can derive several accounts. All of them pass the proofs above
+ * and Patron cannot link them, so nothing in this file should ever be
+ * described as one-person-one-account. What it does instead is PRICE the
+ * attack rather than block it: a keypair costs nothing and a Concordium
+ * identity costs a document check with an issuer, so a hundred personas means
+ * a hundred of those rather than a second of key generation. Point 3 carries
+ * the other half — the cost is not only paid up front, because a real person
+ * remains reachable behind each account if one of them has to be answered
+ * for. A disposable address gives you neither.
+ *
+ * Weaker than uniqueness, and the only claim here that is actually true.
+ *
  * EVERYTHING HERE RUNS SERVER-SIDE. A proof verified in the browser is a proof
  * verified by the party being checked.
  */

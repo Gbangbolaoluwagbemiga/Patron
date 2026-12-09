@@ -107,8 +107,21 @@ without it, "controls this account" and "is a verified adult" are two facts that
 might belong to two different people.
 
 This is deliberately **not** unique personhood. Enforcing one-human-one-account
-would mean collecting documents and becoming a data controller. The narrower
-claim holds up better: an Arc address is free, a Concordium identity is not.
+would mean collecting documents and becoming a data controller. One Concordium
+identity can derive several accounts, every one of them passes these proofs, and
+Patron cannot link them — so it does not pretend to.
+
+What the narrower claim buys is worth stating plainly, because it is the part
+that does the work. **An Arc address is free; a Concordium identity is not.**
+Sybil attacks here are not blocked, they are priced. Flooding the contractor
+pool with a hundred personas means passing a real identity check a hundred
+times, against an issuer, with a document — rather than generating a hundred
+keypairs in a second. And the cost is not only up front: behind every verified
+account there is a real person who can be reached if that account has to be
+answered for, which is exactly what a disposable address never gives you.
+
+Raising the floor and attaching a name to the downside is a weaker guarantee
+than uniqueness, and a much more honest one.
 
 Verification is optional. Unverified work is paid in full. It settles ties —
 when two applicants score the same, the one who is answerable wins — and it is
