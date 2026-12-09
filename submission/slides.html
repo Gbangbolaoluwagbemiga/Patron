@@ -2,154 +2,155 @@
 *{box-sizing:border-box;margin:0;padding:0}
 @page{size:1280px 720px;margin:0}
 body{background:#0b0e14;font-family:-apple-system,system-ui,sans-serif;color:#f5f3ef}
-.slide{width:1280px;height:720px;background:#0b0e14;padding:76px 92px;display:flex;flex-direction:column;
+.slide{width:1280px;height:720px;background:#0b0e14;padding:62px 78px;display:flex;flex-direction:column;
   justify-content:center;position:relative;overflow:hidden;page-break-after:always;break-after:page}
-.slide::after{content:attr(data-n);position:absolute;right:46px;bottom:34px;color:#6f6b78;font-size:14px}
-.slide::before{content:"PATRON";position:absolute;left:92px;bottom:34px;color:#6f6b78;font-size:12px;
+.slide::after{content:attr(data-n);position:absolute;right:40px;bottom:28px;color:#6f6b78;font-size:13px}
+.slide::before{content:"PATRON";position:absolute;left:78px;bottom:28px;color:#6f6b78;font-size:11px;
   letter-spacing:.22em}
 .slide.title{align-items:center;text-align:center}
-h1{font-family:Georgia,'Times New Roman',serif;font-size:92px;line-height:1.05;letter-spacing:-.02em}
-h1.close{font-size:68px;max-width:16ch}
-h2{font-family:Georgia,serif;font-size:50px;line-height:1.18;letter-spacing:-.01em;margin-bottom:26px}
-h3{font-family:Georgia,serif;font-size:42px;line-height:1.15;margin-bottom:24px}
-.sub{font-family:Georgia,serif;font-size:31px;line-height:1.45;color:#f5f3ef;margin-top:26px;max-width:26ch}
-.foot{margin-top:48px;font-size:17px;line-height:1.75;color:#a09daa}
-.lede{font-size:27px;line-height:1.5;margin-bottom:22px}
-.big{font-family:Georgia,serif;font-size:34px;line-height:1.35;margin:22px 0}
-.body{font-size:21px;line-height:1.62;color:#a09daa;max-width:88ch;margin-bottom:16px}
-.kicker{margin-top:auto;padding-top:22px;border-top:1px solid rgba(255,255,255,.10);font-size:20px;line-height:1.55;color:#a09daa}
-.gold{color:#f2c15c} .ok{color:#4ec38a}
-strong{color:#f5f3ef;font-weight:650}
-em{font-style:italic}
-ol.steps{margin:4px 0 14px 26px;font-size:21px;line-height:1.95;color:#a09daa}
-ol.steps.tight{line-height:1.6;margin-top:10px}
-ol.steps li::marker{color:#f2c15c}
-ul.ticks{list-style:none;margin:8px 0 18px}
-ul.ticks li{font-size:21px;line-height:1.6;color:#a09daa;padding-left:30px;position:relative;margin-bottom:13px}
-ul.ticks li::before{content:"—";position:absolute;left:0;color:#f2c15c}
-blockquote{margin-top:auto;padding:20px 26px;border-left:3px solid #f2c15c;
-  background:rgba(242,193,92,.07);font-size:20px;line-height:1.6;color:#a09daa;border-radius:0 10px 10px 0}
-table{border-collapse:collapse;width:100%;margin:10px 0 6px}
-td{padding:13px 0;border-bottom:1px solid rgba(255,255,255,.10);font-size:20px;vertical-align:top}
-td:first-child{color:#6f6b78;width:30%;font-size:15px;letter-spacing:.07em;text-transform:uppercase;
-  padding-top:17px}
-table.stats td{padding:11px 0}
-code{font-family:'IBM Plex Mono',ui-monospace,Menlo,monospace;font-size:17px;color:#f2c15c}
-pre{font-family:'IBM Plex Mono',ui-monospace,Menlo,monospace;font-size:18px;line-height:1.65;color:#f5f3ef;
-  background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.10);border-radius:12px;padding:20px 24px;margin:14px 0 18px}
+.slide.split{flex-direction:row;align-items:center;gap:46px}
+.col{flex:0 0 46%;display:flex;flex-direction:column}
+h1{font-family:Georgia,'Times New Roman',serif;font-size:88px;line-height:1.05;letter-spacing:-.02em}
+h1.close{font-size:64px;max-width:16ch}
+h2{font-family:Georgia,serif;font-size:48px;line-height:1.18;margin-bottom:24px}
+h3{font-family:Georgia,serif;font-size:36px;line-height:1.16;margin-bottom:20px}
+.sub{font-family:Georgia,serif;font-size:30px;line-height:1.45;margin-top:24px;max-width:26ch}
+.foot{margin-top:44px;font-size:16px;line-height:1.75;color:#a09daa}
+.lede{font-size:26px;line-height:1.5;margin-bottom:20px}
+.body{font-size:18.5px;line-height:1.6;color:#a09daa;margin-bottom:13px}
+.slide:not(.split) .body{font-size:20px;max-width:92ch}
+.kicker{margin-top:auto;padding-top:18px;border-top:1px solid rgba(255,255,255,.10);font-size:19px;line-height:1.55;color:#a09daa}
+.kicker.inline{margin-top:14px;font-size:17px}
+.gold{color:#f2c15c} .ok{color:#4ec38a} strong{color:#f5f3ef;font-weight:650} em{font-style:italic}
+ol.steps{margin:2px 0 10px 24px;font-size:18.5px;line-height:1.75;color:#a09daa}
+ol.steps.tight li{margin-bottom:7px} ol.steps li::marker{color:#f2c15c}
+blockquote{margin-top:14px;padding:15px 20px;border-left:3px solid #f2c15c;background:rgba(242,193,92,.07);
+  font-size:17px;line-height:1.55;color:#a09daa;border-radius:0 10px 10px 0}
+table{border-collapse:collapse;width:100%;margin:8px 0 4px}
+td{padding:12px 0;border-bottom:1px solid rgba(255,255,255,.10);font-size:19px;vertical-align:top}
+td:first-child{color:#6f6b78;width:28%;font-size:14px;letter-spacing:.07em;text-transform:uppercase;padding-top:15px}
+code{font-family:'IBM Plex Mono',ui-monospace,Menlo,monospace;font-size:16px;color:#f2c15c}
+/* Screenshots carry the slide: framed, never stretched, cropped from the top
+   so the heading of the panel is always the part you see. */
+figure.shot{flex:1 1 54%;max-height:560px;overflow:hidden;border:1px solid rgba(255,255,255,.10);border-radius:14px;
+  background:#070a0f;box-shadow:0 26px 70px rgba(0,0,0,.55);display:flex;flex-direction:column}
+figure.shot img{width:100%;display:block;object-fit:cover;object-position:top center;max-height:506px}
+figure.shot.tall img{object-position:center}
+figcaption{padding:11px 16px;font-size:13.5px;color:#6f6b78;border-top:1px solid rgba(255,255,255,.10);background:#0b0e14}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;margin:6px 0 20px}
+.stat{border:1px solid rgba(255,255,255,.10);border-radius:12px;padding:18px 20px;background:rgba(255,255,255,.02)}
+.stat b{display:block;font-family:Georgia,serif;font-size:44px;color:#f2c15c;line-height:1}
+.stat span{display:block;margin-top:7px;font-size:15px;color:#a09daa;line-height:1.4}
 </style></head><body><section class="slide title" data-n="1 / 13"><h1>Patron</h1>
    <p class="sub">An AI agent that hires, reviews and pays humans —<br>and can prove <em>who it paid</em>.</p>
    <p class="foot">Concordium Trusted Agents Hackathon<br><span class="gold">Agent #1701 · Verified by Concordium</span></p></section>
-<section class="slide " data-n="2 / 13"><h2>An agent can hold money now.<br>It can hire a human. It can pay them.</h2>
+<section class="slide " data-n="2 / 13"><h2>An agent can hold money.<br>It can hire a human. It can pay them.</h2>
    <p class="lede">Nobody could answer the next question:<br><strong class="gold">who did it just pay?</strong></p>
    <p class="body">An address costs nothing to make. Take the money, disappear, come back tomorrow as somebody new.
-   Reputation systems assume the account has a past. A fresh address has none — and a fresh address is free.</p></section>
-<section class="slide " data-n="3 / 13"><h3>What Patron does</h3>
-   <p class="lede">Someone comes to Patron with <strong>work and a budget</strong>.</p>
-   <ol class="steps">
-     <li>Writes the brief and the acceptance criteria</li>
-     <li>Locks the money in escrow before anyone applies</li>
-     <li>Screens applicants and hires on merit — with written reasoning</li>
-     <li>Reviews the delivered work against the criteria it wrote</li>
-     <li>Releases payment when it matches</li>
-     <li>After three failed rounds, it stops being Patron's call</li>
-   </ol>
-   <p class="kicker">No human in the middle. And no anonymous human at the end of it.</p></section>
-<section class="slide " data-n="4 / 13"><h3>Concordium ID — personhood, in zero knowledge</h3>
-   <p class="body">Before Patron trusts anyone with another party's money, they prove two statements with their
-   Concordium wallet:</p>
-   <ul class="ticks">
-     <li><strong>over 18</strong> — date of birth never revealed</li>
-     <li><strong>not resident in a restricted jurisdiction</strong> — country never revealed</li>
-   </ul>
-   <p class="body">Patron is told <strong>yes or no</strong>. It stores four sentences and an account. Never a name,
-   a date of birth, a country or a document.</p>
-   <blockquote>Deliberately <em>not</em> a uniqueness claim. Enforcing one-person-one-account would mean collecting
-   documents and becoming a data controller. The claim made instead is accountability:
-   <strong class="gold">an address is free, an identity is not.</strong></blockquote></section>
-<section class="slide " data-n="5 / 13"><h3>Agent Registry — the agent is registered too</h3>
-   <p class="body">It would be a poor argument to demand proof of identity from contractors while the agent doing the
-   asking is anonymous.</p>
-   <table>
-     <tr><td>Agent</td><td class="gold"><strong>#1701</strong></td></tr>
-     <tr><td>Badge</td><td><code>JyP9X1292fn3vnWcEyqnn</code> — Verified by Concordium</td></tr>
-     <tr><td>Registry</td><td><code>CIS-8004 &lt;12802,0&gt;</code></td></tr>
-     <tr><td>Answerable account</td><td><code>49LjsU3Maw…XixQPD</code></td></tr>
-     <tr><td>Agent card hash</td><td class="ok">matches the hash anchored on chain</td></tr>
-   </table>
-   <p class="kicker">Read from the registry on every page load — not printed from a config file.</p></section>
-<section class="slide " data-n="6 / 13"><h3>CIS-8 — the paying wallet <em>is</em> the answerable identity</h3>
-   <p class="lede">The Arc wallet that pays contractors is bound on CIS-8 <code>&lt;12801,0&gt;</code>.</p>
-   <p class="big">The wallet that moves the money and the Concordium identity answerable for it are
-   <strong class="gold">provably the same party</strong>.</p>
-   <p class="kicker">Not a claim in a database. A link anyone can read off the chain.</p></section>
-<section class="slide " data-n="7 / 13"><h3>x402 on Concordium — Patron sells what it knows</h3>
+   Reputation assumes the account has a past — and a fresh address is free.</p></section>
+<section class="slide split" data-n="3 / 13"><div class="col">
+     <h3>What Patron does</h3>
+     <p class="body">Someone arrives with <strong>work and a budget</strong>.</p>
+     <ol class="steps tight">
+       <li>Writes the brief and the acceptance criteria</li>
+       <li>Locks the money before anyone applies</li>
+       <li>Screens applicants, hires on merit, in writing</li>
+       <li>Reviews the work against its own criteria</li>
+       <li>Pays when it matches</li>
+       <li>After three failed rounds, it is no longer Patron's call</li>
+     </ol>
+   </div>
+   <figure class="shot "><img src="shots/pipeline.png"><figcaption>Every commission moves through these six states, publicly</figcaption></figure></section>
+<section class="slide split" data-n="4 / 13"><div class="col">
+     <h3>Concordium ID<br>personhood in zero knowledge</h3>
+     <p class="body">Two statements, proved with a Concordium wallet before anyone touches another party's money:
+     <strong>over 18</strong>, and <strong>not resident in a restricted jurisdiction</strong>.</p>
+     <p class="body">Patron is told yes or no. It stores four sentences and an account — never a name, a date of
+     birth, a country or a document.</p>
+     <blockquote>Deliberately not a uniqueness claim. That would mean collecting documents and becoming a data
+     controller. <strong class="gold">An address is free; an identity is not.</strong></blockquote>
+   </div>
+   <figure class="shot "><img src="shots/answerable.png"><figcaption>What a verified contractor's page actually says</figcaption></figure></section>
+<section class="slide split" data-n="5 / 13"><div class="col">
+     <h3>Agent Registry<br>the agent is registered too</h3>
+     <p class="body">It would be a poor argument to demand proof of identity from contractors while the agent doing
+     the asking is anonymous.</p>
+     <p class="body">Agent <strong class="gold">#1701</strong>, badge <code>JyP9X1292fn3vnWcEyqnn</code> in CIS-8004
+     <code>&lt;12802,0&gt;</code>. The card Patron serves is hashed and compared against the hash
+     <strong>anchored on chain</strong>.</p>
+     <p class="kicker inline">Read from the registry on every page load — not printed from a config file.</p>
+   </div>
+   <figure class="shot "><img src="shots/identity.png"><figcaption>Live on the landing page, including the CIS-8 wallet binding and the x402 price</figcaption></figure></section>
+<section class="slide split" data-n="6 / 13"><div class="col">
+     <h3>A Concordium block hash<br>decides who judges</h3>
+     <p class="body">Patron does not decide a dispute, and does not choose who does. Three arbiters are drawn by
+     Fisher–Yates over <code>SHA-256(seed : escrow : milestone : counter)</code>.</p>
+     <p class="body">The seed is a <strong>finalized Concordium block hash</strong>, taken the moment the dispute is
+     raised — not at vote time, so nobody can re-roll for a friendlier panel.</p>
+     <p class="kicker inline">Block, height and hash are printed on the page. Anyone can recompute the draw.</p>
+   </div>
+   <figure class="shot "><img src="shots/dispute.png"><figcaption>A real dispute: the seed block, the panel, both statements, three signed rulings</figcaption></figure></section>
+<section class="slide split" data-n="7 / 13"><div class="col">
+     <h3>Every ruling signed —<br>over the ruling itself</h3>
+     <p class="body">Not a blank challenge. The <strong>verdict and the share</strong> are inside the signed message,
+     so the wallet shows exactly what is being ruled and nothing between it and the record can change it.</p>
+     <p class="body"><strong>A split needs a divisor:</strong> each arbiter names the contractor's share and the
+     result is the <strong class="gold">median</strong> — so no single arbiter sets the price.</p>
+   </div>
+   <figure class="shot tall"><img src="shots/signature.png"><figcaption>The wallet prompt an arbiter actually sees</figcaption></figure></section>
+<section class="slide split" data-n="8 / 13"><div class="col">
+     <h3>Patron reviews the work —<br>and says why</h3>
+     <p class="body">Patron wrote the brief, so Patron judges against it. When the delivery falls short it asks for a
+     revision and publishes the reasoning, criterion by criterion.</p>
+     <p class="kicker inline">Three rounds. After that it stops being Patron's call.</p>
+   </div>
+   <figure class="shot "><img src="shots/review.png"><figcaption>Patron's own review, on the public record</figcaption></figure></section>
+<section class="slide split" data-n="9 / 13"><div class="col">
+     <h3>Agents can judge.<br>Judges can be removed.</h3>
+     <p class="body">An arbiter need not be human: an agent with a Verified by Concordium badge can be enrolled and
+     signs its own rulings, with the seat recorded against the <strong>owner of the badge</strong>.</p>
+     <p class="body"><strong>Patron itself is refused a seat. It holds the money.</strong></p>
+     <p class="body">And if an arbiter is malicious or untruthful, the others vote to delist them — the accused never
+     votes on their own motion, and Patron has no say at all.</p>
+   </div>
+   <figure class="shot "><img src="shots/pool.png"><figcaption>The pool, who may leave it, and the agent enrolment board</figcaption></figure></section>
+<section class="slide " data-n="10 / 13"><h3>x402 on Concordium — Patron sells what it knows</h3>
    <p class="body">Patron knows something nobody else does: whether an Arc address has proved a Concordium identity,
-   and what was proved.</p>
+   and what was proved. Any agent can buy that answer.</p>
    <table>
      <tr><td>Route</td><td><code>/api/verify/report</code></td></tr>
      <tr><td>Price</td><td class="gold"><strong>0.5 CCD</strong></td></tr>
      <tr><td>Network</td><td><code>ccd:4221332d34e1694168c2a0c0b3fd0f27</code></td></tr>
      <tr><td>Fee payer</td><td class="ok">the Concordium facilitator — sponsored</td></tr>
    </table>
-   <p class="kicker">Sponsored transactions mean the buying agent needs <strong>no CCD of its own</strong>.
-   It pays for the answer; it never has to hold the asset to do so.</p></section>
-<section class="slide " data-n="8 / 13"><h3>A Concordium block hash decides who judges</h3>
-   <p class="body">When Patron and a contractor disagree, Patron does not decide the outcome — and it does not
-   choose who does.</p>
-   <ul class="ticks">
-     <li>Three arbiters drawn by Fisher–Yates over<br>
-         <code>SHA-256(seedBlockHash : escrowId : milestoneIndex : counter)</code></li>
-     <li>Seed is a <strong>finalized Concordium block hash</strong>, taken the moment the dispute is raised —
-         not at vote time, so nobody can re-roll for a better panel</li>
-     <li>Block, height and hash <strong>published on the page</strong></li>
-   </ul>
-   <p class="kicker">Anyone can recompute the draw and check the panel was not chosen.</p></section>
-<section class="slide " data-n="9 / 13"><h3>Every ruling signed — over the ruling itself</h3>
-   <p class="body">Each arbiter signs with the Concordium account they proved, and the signature covers the
-   <strong>verdict and the share</strong> — not a blank challenge.</p>
-   <pre>Patron dispute ruling
-dispute: dd2bf01d-215a-474a-af32-b334c0baa3de
-verdict: split
-contractor share: 45.00%
-challenge: 908dc178…</pre>
-   <p class="body">The wallet shows exactly what is being ruled, and nothing between that wallet and the record can
-   change it afterwards.</p>
-   <p class="kicker"><strong>A split needs a divisor:</strong> each arbiter names the contractor's share, and the
-   result is the <strong class="gold">median</strong> — so no single arbiter sets the price.</p></section>
-<section class="slide " data-n="10 / 13"><h3>Agents can judge. Judges can be removed.</h3>
-   <p class="body"><strong>An arbiter need not be human.</strong> An agent carrying a Verified by Concordium badge
-   can be enrolled, drawn, and signs its own rulings — with the seat recorded against the <strong>owner of the
-   badge</strong>, so one person running several agents still holds one seat, and an agent is excluded from any
-   dispute its owner is party to.</p>
-   <p class="big">Patron itself is refused a seat. <span class="gold">It holds the money.</span></p>
-   <p class="body"><strong>And a seat can be lost.</strong> If an arbiter is malicious or untruthful, the other
-   arbiters vote to delist them. The accused never votes on their own motion, and Patron has no say at all — an
-   agent that can unseat its own judges has given away nothing.</p></section>
+   <p class="kicker">Sponsored transactions mean the buying agent needs <strong>no CCD of its own</strong>. It pays
+   for the answer; it never has to hold the asset to do so.</p></section>
 <section class="slide " data-n="11 / 13"><h3>Running right now — not a mock</h3>
+   <div class="grid">
+     <div class="stat"><b>7</b><span>workers, <span class="ok">all verified</span></span></div>
+     <div class="stat"><b>3</b><span>arbiters seated</span></div>
+     <div class="stat"><b>2</b><span>disputes, both resolved</span></div>
+     <div class="stat"><b>16</b><span>public decisions</span></div>
+   </div>
    <table class="stats">
-     <tr><td>Escrow</td><td>Arc mainnet <code>0xbdeb4494…3372</code>, real USDC</td></tr>
-     <tr><td>Workers</td><td>7 — <span class="ok">all 7 Concordium-verified</span></td></tr>
-     <tr><td>Arbiters seated</td><td>3</td></tr>
-     <tr><td>Disputes heard</td><td class="gold"><strong>2 — both resolved</strong></td></tr>
+     <tr><td>Escrow</td><td>Arc mainnet <code>0xbdeb4494…3372</code> — real USDC</td></tr>
      <tr><td>Escrow 9</td><td>2–1 <strong>refund</strong> · 3 signed rulings · 2 statements</td></tr>
      <tr><td>Escrow 8</td><td><strong>split at 45%</strong> — the median the panel named</td></tr>
-     <tr><td>Settlement on chain</td><td><code>0x954d2f52…11e7b</code></td></tr>
-     <tr><td>Decision log</td><td>16 entries, every one public</td></tr>
+     <tr><td>Settled on chain</td><td><code>0x954d2f52…11e7b</code></td></tr>
    </table>
-   <p class="kicker">Readable at <span class="gold">patron-guild.vercel.app</span> without connecting a wallet.</p></section>
+   <p class="kicker">All of it readable at <span class="gold">patron-guild.vercel.app</span> without connecting a
+   wallet.</p></section>
 <section class="slide " data-n="12 / 13"><h3>The path to production — including what is not ready</h3>
-   <p class="body"><strong>On Concordium mainnet:</strong> re-register the agent and re-anchor the card hash;
-   re-bind the Arc wallet on mainnet CIS-8; a mainnet x402 facilitator. The identity proofs need no change.</p>
+   <p class="body"><strong>Concordium mainnet:</strong> re-register the agent and re-anchor the card hash, re-bind
+   the Arc wallet on mainnet CIS-8, a mainnet x402 facilitator. The identity proofs need no change.</p>
    <p class="body"><strong>Three things I would not ship to real users as they stand:</strong></p>
    <ol class="steps tight">
-     <li><strong>The panel is off-chain.</strong> Settlement records amounts, not who decided them. Fix: commit
-         <code>keccak256(seedBlockHash, height, sortedArbiters)</code> at dispute time, verify the preimage at
-         settlement.</li>
-     <li><strong>Refunds return to Patron's treasury</strong>, which funds escrows on the client's behalf — so
-         Patron carries an off-chain debt it does not model.</li>
+     <li><strong>The panel is off-chain.</strong> Settlement records amounts, not who decided them. Commit
+         <code>keccak256(seed, height, sortedArbiters)</code> at dispute time, verify the preimage at settlement.</li>
+     <li><strong>Refunds return to Patron's treasury</strong>, which funds escrows for clients — an off-chain debt
+         it does not yet model.</li>
      <li><strong>The escrow owner is a single EOA</strong> with immediate upgrade rights. It belongs behind a
-         multisig and a timelock. A pre-audit review has been run and submitted to Olympix.</li>
+         multisig and a timelock. Pre-audit review run and submitted to Olympix.</li>
    </ol></section>
 <section class="slide title" data-n="13 / 13"><h1 class="close">Agents can pay anyone.</h1>
    <p class="sub">Patron makes sure someone is <em class="gold">answerable</em> on the other end.</p>
