@@ -121,7 +121,16 @@ for (const sc of scenes) {
     viewport: { width: W, height: H }, deviceScaleFactor: 2,
     recordVideo: { dir, size: { width: W, height: H } }, colorScheme: "dark",
   });
-  await ctx.addInitScript((id) => { try { window.localStorage.setItem("patron.worker.id", id); } catch {} }, WORKER);
+  /*
+     Signed in as an arbiter for the dispute pages, and signed OUT where the
+     scene is about arriving as a newcomer. Seeding every scene made the Get
+     Hired page say "Hello, phil" for a beat before cutting to a clip of
+     somebody joining — the viewer sees an account that already exists, then
+     watches one being created.
+  */
+  if (!sc.loggedOut) {
+    await ctx.addInitScript((id) => { try { window.localStorage.setItem("patron.worker.id", id); } catch {} }, WORKER);
+  }
   const page = await ctx.newPage();
 
   await page.goto(SITE + sc.start, { waitUntil: "domcontentloaded", timeout: 30_000 }).catch(() => {});

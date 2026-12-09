@@ -50,7 +50,8 @@
   "act": "hold",
   "line": "So let's follow one job, from the freelancer's side.",
   "audio": "audio5/b1.wav",
-  "dur": 3.368
+  "dur": 3.368,
+  "loggedOut": true
  },
  {
   "id": "u1",
