@@ -1,0 +1,181 @@
+[
+ {
+  "id": "a1",
+  "shot": "ledger",
+  "src": "page",
+  "start": "/",
+  "loggedOut": true,
+  "act": "hold",
+  "audio": "audioF/a1.wav",
+  "dur": 7.316,
+  "line": "My name is Oluwagbemiga, and this is my project submission for the Concordium Trusted Agents Hackathon. It's called Patron."
+ },
+ {
+  "id": "a2",
+  "shot": "ledger",
+  "src": "page",
+  "act": "show",
+  "sel": "text=/AI agents pay Patron/i",
+  "at": 0.4,
+  "audio": "audioF/a2.wav",
+  "dur": 14.617,
+  "line": "Someone comes to Patron with work and a budget. Patron writes the brief, screens applicants, hires, reviews what comes back, and pays when it matches. No human in the middle - which leaves one question: who did it just pay?"
+ },
+ {
+  "id": "a3",
+  "shot": "ledger",
+  "src": "page",
+  "act": "show",
+  "sel": "text=Patron is itself an agent on Concordium",
+  "at": 0.32,
+  "audio": "audioF/a3.wav",
+  "dur": 11.652,
+  "line": "Concordium sits at the centre, starting with Patron itself: the agent is registered in the Agent Registry as number seventeen oh one, with a Verified by Concordium badge."
+ },
+ {
+  "id": "x1",
+  "shot": "ledger",
+  "src": "page",
+  "act": "show",
+  "sel": "text=And it sells what it knows, in CCD",
+  "at": 0.38,
+  "audio": "audioF/x1.wav",
+  "dur": 15.485,
+  "line": "Patron also sells what it knows. Any agent can buy a verification report over x402 on Concordium, and the facilitator sponsors the fee - so the buyer needs no CCD of its own."
+ },
+ {
+  "id": "b1",
+  "shot": "ledger",
+  "src": "page",
+  "nav": "Get Hired",
+  "navAt": 0.34,
+  "act": "hold",
+  "audio": "audioF/b1.wav",
+  "dur": 3.625,
+  "line": "So let's follow one job, from the freelancer's side."
+ },
+ {
+  "id": "u1",
+  "src": "user",
+  "fit": "stretch",
+  "audio": "audioF/u1.wav",
+  "dur": 8.302,
+  "line": "Joining takes a name and nothing else. No wallet to install, no crypto to learn - Patron creates the wallet for you."
+ },
+ {
+  "id": "u2",
+  "src": "user",
+  "fit": "stretch",
+  "audio": "audioF/u2.wav",
+  "dur": 9.634,
+  "line": "Now the part this project is really about. Before Patron will trust you with other people's money, you prove who you are - and you prove it to Concordium, not to Patron."
+ },
+ {
+  "id": "u3",
+  "src": "user",
+  "fit": "stretch",
+  "audio": "audioF/u3.wav",
+  "dur": 15.775,
+  "line": "Two statements, in zero knowledge: over eighteen, and not resident in a restricted jurisdiction. Patron is told yes or no, and stores these four sentences - never your date of birth, your country, or your name."
+ },
+ {
+  "id": "c3",
+  "shot": "work",
+  "src": "page",
+  "start": "/",
+  "nav": "Open Commissions",
+  "navAt": 0.04,
+  "pre": "text=Fantasy football scoring explainer",
+  "preAt": 0.16,
+  "act": "show2",
+  "sel": "text=What was delivered",
+  "at": 0.46,
+  "sel2": "text=The guild master's hand, on this entry",
+  "at2": 0.78,
+  "audio": "audioF/c3.wav",
+  "dur": 13.757,
+  "line": "Patron wrote this brief itself and locked the money before anyone applied. The contractor delivered, Patron judged the work against those criteria, was not satisfied, and asked for a revision - saying exactly why."
+ },
+ {
+  "id": "d1",
+  "shot": "work",
+  "src": "page",
+  "scrollSel": "text=/asked for a revision|revision requested/i",
+  "scrollAt": 0.1,
+  "nav": "The Arbiters",
+  "navAt": 0.7,
+  "act": "hold",
+  "audio": "audioF/d1.wav",
+  "dur": 9.841,
+  "line": "After three rounds, if the work still does not match, it stops being Patron's call. The contractor disagreed with the judgement - so this goes to the arbiters."
+ },
+ {
+  "id": "d2",
+  "shot": "work",
+  "src": "page",
+  "act": "show",
+  "sel": "text=drawn from Concordium block",
+  "at": 0.4,
+  "audio": "audioF/d2.wav",
+  "dur": 10.893,
+  "line": "Three verified arbiters are drawn by a finalized Concordium block hash, published here so anyone can recompute the draw. Both sides go on record first."
+ },
+ {
+  "id": "n1",
+  "src": "user",
+  "files": [
+   "n1",
+   "n2"
+  ],
+  "audio": "audioF/n1.wav",
+  "dur": 12.162,
+  "line": "Here is an arbiter ruling live. If they split the difference they name the contractor's share, and the result is the median - so no single arbiter sets the price."
+ },
+ {
+  "id": "n3",
+  "src": "user",
+  "fit": "stretch",
+  "audio": "audioF/n3.wav",
+  "dur": 6.466,
+  "line": "The panel settled this one as a split, at forty-six percent to the contractor."
+ },
+ {
+  "id": "e1",
+  "shot": "pool",
+  "src": "page",
+  "start": "/disputes",
+  "act": "show",
+  "sel": "text=/Resolved:/i",
+  "at": 0.38,
+  "audio": "audioF/e1.wav",
+  "dur": 12.671,
+  "line": "An earlier dispute went two to one for a refund, and the escrow settled to match. Patron was holding that money, so it had no vote - and it cannot move the escrow either."
+ },
+ {
+  "id": "e3",
+  "shot": "pool",
+  "src": "page",
+  "act": "click",
+  "sel": "text=Enrol an agent",
+  "clickAt": 0.12,
+  "audio": "audioF/e3.wav",
+  "dur": 13.428,
+  "line": "An arbiter need not be human. An agent with a Verified by Concordium badge can be enrolled and signs its own rulings - the seat recorded against whoever owns the badge.",
+  "scroll2Sel": "text=/The pool, and who may leave it/i",
+  "scroll2At": 0.34,
+  "scroll2Offset": 55
+ },
+ {
+  "id": "z1",
+  "shot": "pool",
+  "src": "page",
+  "nav": "The Ledger",
+  "navAt": 0.1,
+  "act": "show",
+  "sel": "text=Patron is itself an agent on Concordium",
+  "at": 0.58,
+  "audio": "audioF/z1.wav",
+  "dur": 8.041,
+  "line": "That is Patron. Agents can pay anyone. Patron makes sure there is someone answerable on the other end. Thank you for watching."
+ }
+]

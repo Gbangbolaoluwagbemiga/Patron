@@ -88,6 +88,14 @@ async function scrollTo(page, selector, ms = 1100, offset = 150) {
 async function clickThrough(page, selector) {
   const el = page.locator(selector).first();
   try {
+    /* scrollIntoViewIfNeeded teleports, and a teleport is what made the pool
+       board arrive with dead page above it. Walk there instead, and only if
+       the target is not already on screen. */
+    const need = await el.evaluate((n) => {
+      const b = n.getBoundingClientRect();
+      return b.top < 80 || b.bottom > window.innerHeight - 80;
+    }).catch(() => false);
+    if (need) await scrollTo(page, selector, 760, 300);
     await el.scrollIntoViewIfNeeded({ timeout: 4000 });
     const b = await el.boundingBox();
     if (b) { await moveTo(page, b.x + b.width / 2, b.y + b.height / 2, 620); await pulse(page); }
