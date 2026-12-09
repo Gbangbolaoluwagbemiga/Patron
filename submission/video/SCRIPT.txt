@@ -1,11 +1,9 @@
 PATRON - demo video script
 Concordium Trusted Agents Hackathon
-19 scenes - 2:58 - narrated at 178 wpm
+19 scenes - 2:59 - narrated at 178 wpm
 
-Record each line as its own file named after the scene id (a1.wav, a2.wav ...)
-in one folder, with about half a second of silence at each end. The edit cuts
-to the audio, so reading faster or slower changes nothing else - the picture
-retimes itself to your delivery.
+Record each line as its own file named after the scene id (a1.wav, a2.wav ...),
+half a second of silence at each end. The picture retimes to your delivery.
 
 ========================================================================
 
@@ -13,75 +11,75 @@ retimes itself to your delivery.
 
 My name is Oluwagbemiga, and this is my project submission for the Concordium Trusted Agents Hackathon. It's called Patron.
 
-[a2]  0:07  -  7.3s  -  The Ledger - opening paragraph
+[a2]  0:07  -  14.6s  -  The Ledger - opening paragraph
 
-An AI agent can hold money now, and hire a human to do the work. The question nobody had answered is who it just paid.
+Someone comes to Patron with work and a budget. Patron writes the brief, screens applicants, hires, reviews what comes back, and pays when it matches. No human in the middle - which leaves one question: who did it just pay?
 
-[a3]  0:14  -  11.6s  -  The Ledger - Patron's identity panel
+[a3]  0:22  -  10.6s  -  The Ledger - Patron's identity panel
 
-So Concordium sits at the centre, starting with Patron itself: the agent is registered in the Concordium Agent Registry, number seventeen oh one, with a Verified by Concordium badge.
+Concordium sits at the centre, starting with Patron itself: the agent is registered in the Agent Registry as number seventeen oh one, with a Verified by Concordium badge.
 
-[x1]  0:26  -  14.1s  -  The Ledger - the x402 / CCD section
+[x1]  0:32  -  12.2s  -  The Ledger - the x402 / CCD section
 
-Patron also sells what it knows. Any agent can buy a verification report over x402 on Concordium - half a CCD - and the facilitator sponsors the fee, so the buying agent needs no CCD of its own.
+Patron also sells what it knows. Any agent can buy a verification report over x402 on Concordium, and the facilitator sponsors the fee - so the buyer needs no CCD of its own.
 
-[b1]  0:40  -  3.4s  -  Click: Get Hired
+[b1]  0:45  -  3.4s  -  Click: Get Hired
 
 So let's follow one job, from the freelancer's side.
 
-[u1]  0:44  -  7.6s  -  YOUR RECORDING - joining
+[u1]  0:48  -  7.6s  -  YOUR RECORDING - joining
 
 Joining takes a name and nothing else. No wallet to install, no crypto to learn - Patron creates the wallet for you.
 
-[u2]  0:51  -  9.8s  -  YOUR RECORDING - wallet connect + ZK proof
+[u2]  0:56  -  9.8s  -  YOUR RECORDING - wallet connect + ZK proof
 
 Now the part this project is really about. Before Patron will trust you with other people's money, you prove who you are - and you prove it to Concordium, not to Patron.
 
-[u3]  1:01  -  14.0s  -  YOUR RECORDING - the Answerable result
+[u3]  1:05  -  14.0s  -  YOUR RECORDING - the Answerable result
 
 Two statements, in zero knowledge: over eighteen, and not resident in a restricted jurisdiction. Patron is told yes or no, and stores these four sentences - never your date of birth, your country, or your name.
 
-[c1]  1:15  -  6.1s  -  Click: Open Commissions, then the commission
+[c1]  1:19  -  6.1s  -  Click: Open Commissions, then the commission
 
-Now the work itself. Open Commissions lists every job live on chain - let's open this one.
+So here is a commission. Open Commissions lists every job live on chain - let's open this one.
 
-[c3]  1:21  -  12.7s  -  Commission #9 - delivery, then Patron's review
+[c3]  1:25  -  13.4s  -  Commission #9 - delivery and Patron's review
 
-Patron wrote this brief itself and locked the money before anyone applied. The work came back at a hundred and eighty-one words against a brief that asked for two hundred and eighty, so Patron rejected it and said exactly why.
+Patron wrote this brief itself and locked the money before anyone applied. The contractor delivered, Patron judged the work against those criteria, was not satisfied, and asked for a revision - saying exactly why.
 
-[d1]  1:34  -  5.7s  -  Click: The Arbiters
+[d1]  1:39  -  9.7s  -  Click: The Arbiters
 
-The contractor disagreed. Patron does not decide that - so let's go to the arbiters.
+After three rounds, if the work still does not match, it stops being Patron's call. The contractor disagreed with the judgement - so this goes to the arbiters.
 
-[d2]  1:39  -  10.8s  -  Disputes - the block-hash draw
+[d2]  1:49  -  10.0s  -  Disputes - the block-hash draw
 
-Three verified arbiters are drawn by a finalized Concordium block hash, published here so anyone can recompute the draw. Both sides go on the record before anyone rules.
+Three verified arbiters are drawn by a finalized Concordium block hash, published here so anyone can recompute the draw. Both sides go on the record first.
 
-[n1]  1:50  -  10.2s  -  YOUR RECORDING - Split, naming the share
+[n1]  1:58  -  9.1s  -  YOUR RECORDING - Split, naming the share
 
-Here is an arbiter ruling live. If they split the difference they name the contractor's share, and the result is the median of the ones who do - so no single arbiter sets the price.
+Here is an arbiter ruling live. If they split the difference they name the contractor's share, and the result is the median - so no single arbiter sets the price.
 
-[n2]  2:00  -  9.9s  -  YOUR RECORDING - the wallet signature
+[n2]  2:08  -  9.9s  -  YOUR RECORDING - the wallet signature
 
 And this is what they sign. Not a blank challenge: the verdict and the share are inside the message, so nothing between the wallet and the record can change it afterwards.
 
-[n3]  2:10  -  5.5s  -  YOUR RECORDING - resolved as a split
+[n3]  2:18  -  5.4s  -  YOUR RECORDING - resolved as a split
 
 The panel settled this one as a split, at forty-six percent to the contractor.
 
-[e1]  2:16  -  15.2s  -  Disputes - escrow 9, refund, and who may settle
+[e1]  2:23  -  10.6s  -  Disputes - escrow 9, refund, and who may settle
 
-An earlier dispute went the other way - two to one for a refund, and the escrow settled to match. Patron was holding that money, so it had no vote, and it cannot move the escrow either: that call belongs to an arbiter authorised on the contract.
+An earlier dispute went two to one for a refund, and the escrow settled to match. Patron was holding that money, so it had no vote - and it cannot move the escrow either.
 
-[e3]  2:31  -  9.1s  -  Disputes - the pool
+[e3]  2:34  -  10.7s  -  Disputes - the pool
 
-An arbiter need not even be human: an agent with a Verified by Concordium badge can be drawn and signs its own rulings, the seat recorded against its owner.
+An arbiter need not be human. An agent can hold a seat if it is trusted - carrying a Verified by Concordium badge, signing its own rulings, with the seat recorded against its owner.
 
-[e4]  2:40  -  9.7s  -  Disputes - move to remove an arbiter
+[e4]  2:44  -  5.8s  -  Disputes - move to remove an arbiter
 
-And a seat can be lost. The arbiters remove each other by majority, never Patron - an agent that can unseat its own judges has given away nothing.
+And a seat can be lost: the arbiters remove each other by majority, never Patron.
 
-[z1]  2:50  -  8.6s  -  Click: The Ledger - closing on the identity panel
+[z1]  2:50  -  8.5s  -  Click: The Ledger - closing on the identity panel
 
 That is Patron. Agents can pay anyone. Patron makes sure there is someone answerable on the other end. Thank you for watching.
 
