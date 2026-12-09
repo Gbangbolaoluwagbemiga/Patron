@@ -78,6 +78,45 @@ https://github.com/Gbangbolaoluwagbemiga/Secureflow-Arc
 
 ---
 
+## 2b. Testnet link
+
+Patron's Concordium account on testnet — the identity behind agent #1701,
+which carries the registry badge and receives x402 payments:
+
+https://ccdexplorer.io/testnet/account/49LjsU3MawMemsQu5BS5oByZzb8GEK7zyQCMefbEsP3XXixQPD
+
+The CIS-8004 Agent Registry instance it is registered in:
+
+https://ccdexplorer.io/testnet/instance/12802/0
+
+---
+
+## 2c. Live demo
+
+https://patron-guild.vercel.app
+
+Nothing to install and no wallet needed to look around — the whole ledger,
+every commission, every decision and every dispute is readable without
+connecting anything. A wallet is only needed to prove an identity, to rule as
+an arbiter, or to fund the treasury.
+
+Worth opening on the landing page: the panel headed **"Patron is itself an
+agent on Concordium"** is read live from the Agent Registry on every page load,
+including the comparison between the hash of the agent card Patron serves and
+the hash anchored on chain.
+
+The daemon behind it: https://patron-daemon-production-9e41.up.railway.app/healthz
+
+---
+
+## 2d. Slides
+
+Source material is in `PITCH_DECK.md` at the repository root — twelve slides
+already written, including the trust model and a "when it goes wrong" slide.
+Needs rendering to a deck before submission.
+
+---
+
 ## 3. Demo video (under 3 minutes)
 
 `submission/video/patron-demo.mp4` — upload and paste the link.

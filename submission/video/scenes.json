@@ -6,7 +6,7 @@
   "act": "hold",
   "line": "My name is Oluwagbemiga, and this is my project submission for the Concordium Trusted Agents Hackathon. It's called Patron.",
   "audio": "audio5/a1.wav",
-  "dur": 7.575
+  "dur": 7.515
  },
  {
   "id": "a2",
@@ -17,7 +17,7 @@
   "at": 0.4,
   "line": "Someone comes to Patron with work and a budget. Patron writes the brief, screens applicants, hires, reviews what comes back, and pays when it matches. No human in the middle - which leaves one question: who did it just pay?",
   "audio": "audio5/a2.wav",
-  "dur": 14.644
+  "dur": 14.584
  },
  {
   "id": "a3",
@@ -28,7 +28,7 @@
   "at": 0.35,
   "line": "Concordium sits at the centre, starting with Patron itself: the agent is registered in the Agent Registry as number seventeen oh one, with a Verified by Concordium badge.",
   "audio": "audio5/a3.wav",
-  "dur": 10.628
+  "dur": 10.568
  },
  {
   "id": "x1",
@@ -39,7 +39,7 @@
   "at": 0.4,
   "line": "Patron also sells what it knows. Any agent can buy a verification report over x402 on Concordium, and the facilitator sponsors the fee - so the buyer needs no CCD of its own.",
   "audio": "audio5/x1.wav",
-  "dur": 12.205
+  "dur": 12.145
  },
  {
   "id": "b1",
@@ -50,7 +50,7 @@
   "act": "hold",
   "line": "So let's follow one job, from the freelancer's side.",
   "audio": "audio5/b1.wav",
-  "dur": 3.428
+  "dur": 3.368
  },
  {
   "id": "u1",
@@ -58,7 +58,7 @@
   "file": "u_join",
   "line": "Joining takes a name and nothing else. No wallet to install, no crypto to learn - Patron creates the wallet for you.",
   "audio": "audio5/u1.wav",
-  "dur": 7.599
+  "dur": 7.539
  },
  {
   "id": "u2",
@@ -66,7 +66,7 @@
   "file": "u_prove",
   "line": "Now the part this project is really about. Before Patron will trust you with other people's money, you prove who you are - and you prove it to Concordium, not to Patron.",
   "audio": "audio5/u2.wav",
-  "dur": 9.804
+  "dur": 9.744
  },
  {
   "id": "u3",
@@ -74,7 +74,7 @@
   "file": "u_answerable",
   "line": "Two statements, in zero knowledge: over eighteen, and not resident in a restricted jurisdiction. Patron is told yes or no, and stores these four sentences - never your date of birth, your country, or your name.",
   "audio": "audio5/u3.wav",
-  "dur": 13.956
+  "dur": 13.896
  },
  {
   "id": "c1",
@@ -87,7 +87,7 @@
   "clickAt": 0.8,
   "line": "So here is a commission. Open Commissions lists every job live on chain - let's open this one.",
   "audio": "audio5/c1.wav",
-  "dur": 6.063
+  "dur": 6.003
  },
  {
   "id": "c3",
@@ -100,7 +100,7 @@
   "at2": 0.7,
   "line": "Patron wrote this brief itself and locked the money before anyone applied. The contractor delivered, Patron judged the work against those criteria, was not satisfied, and asked for a revision - saying exactly why.",
   "audio": "audio5/c3.wav",
-  "dur": 13.377
+  "dur": 13.317
  },
  {
   "id": "d1",
@@ -111,7 +111,7 @@
   "act": "hold",
   "line": "After three rounds, if the work still does not match, it stops being Patron's call. The contractor disagreed with the judgement - so this goes to the arbiters.",
   "audio": "audio5/d1.wav",
-  "dur": 9.731
+  "dur": 9.671
  },
  {
   "id": "d2",
@@ -120,9 +120,9 @@
   "act": "show",
   "sel": "text=drawn from Concordium block",
   "at": 0.4,
-  "line": "Three verified arbiters are drawn by a finalized Concordium block hash, published here so anyone can recompute the draw. Both sides go on the record first.",
+  "line": "Three verified arbiters are drawn by a finalized Concordium block hash, published here so anyone can recompute the draw. Both sides go on record first.",
   "audio": "audio5/d2.wav",
-  "dur": 9.989
+  "dur": 9.859
  },
  {
   "id": "n1",
@@ -130,7 +130,7 @@
   "file": "n1",
   "line": "Here is an arbiter ruling live. If they split the difference they name the contractor's share, and the result is the median - so no single arbiter sets the price.",
   "audio": "audio5/n1.wav",
-  "dur": 9.145
+  "dur": 9.085
  },
  {
   "id": "n2",
@@ -138,7 +138,7 @@
   "file": "n2",
   "line": "And this is what they sign. Not a blank challenge: the verdict and the share are inside the message, so nothing between the wallet and the record can change it afterwards.",
   "audio": "audio5/n2.wav",
-  "dur": 9.874
+  "dur": 9.814
  },
  {
   "id": "n3",
@@ -146,7 +146,7 @@
   "file": "n3",
   "line": "The panel settled this one as a split, at forty-six percent to the contractor.",
   "audio": "audio5/n3.wav",
-  "dur": 5.402
+  "dur": 5.252
  },
  {
   "id": "e1",
@@ -157,18 +157,18 @@
   "at": 0.4,
   "line": "An earlier dispute went two to one for a refund, and the escrow settled to match. Patron was holding that money, so it had no vote - and it cannot move the escrow either.",
   "audio": "audio5/e1.wav",
-  "dur": 10.63
+  "dur": 10.48
  },
  {
   "id": "e3",
   "src": "page",
   "start": "/disputes",
-  "act": "show",
-  "sel": "text=/THE POOL, AND WHO MAY LEAVE IT/i",
-  "at": 0.4,
-  "line": "An arbiter need not be human. An agent can hold a seat if it is trusted - carrying a Verified by Concordium badge, signing its own rulings, with the seat recorded against its owner.",
+  "act": "click",
+  "sel": "text=Enrol an agent",
+  "line": "An arbiter need not be human. An agent with a Verified by Concordium badge can be enrolled and signs its own rulings - the seat recorded against whoever owns the badge.",
   "audio": "audio5/e3.wav",
-  "dur": 10.687
+  "dur": 9.594,
+  "clickAt": 0.42
  },
  {
   "id": "e4",
@@ -177,9 +177,9 @@
   "act": "show",
   "sel": "text=/Move to remove an arbiter/i",
   "at": 0.45,
-  "line": "And a seat can be lost: the arbiters remove each other by majority, never Patron.",
+  "line": "And if an arbiter is malicious or untruthful, the others can vote to delist them - and if the motion carries, the seat is gone.",
   "audio": "audio5/e4.wav",
-  "dur": 5.835
+  "dur": 7.926
  },
  {
   "id": "z1",
@@ -192,6 +192,6 @@
   "at2": 0.7,
   "line": "That is Patron. Agents can pay anyone. Patron makes sure there is someone answerable on the other end. Thank you for watching.",
   "audio": "audio5/z1.wav",
-  "dur": 8.478
+  "dur": 8.328
  }
 ]
