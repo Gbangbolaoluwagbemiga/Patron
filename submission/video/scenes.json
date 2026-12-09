@@ -1,293 +1,197 @@
 [
  {
   "id": "a1",
-  "path": "/work",
-  "line": "This is Patron. An AI agent that hires people, reviews their work, and pays them from on-chain escrow. Joining takes a name.",
-  "caption": "Join with a name. No wallet to install.",
-  "steps": [
-   {
-    "type": [
-     "input[placeholder*='call you']",
-     "Ada"
-    ]
-   },
-   {
-    "wait": 700
-   },
-   {
-    "type": [
-     "input[placeholder*='kind of work']",
-     "technical writing"
-    ]
-   },
-   {
-    "wait": 900
-   }
-  ],
-  "action": "steps",
-  "audio": "audio2/a1.wav",
-  "dur": 8.383
+  "src": "page",
+  "start": "/",
+  "act": "hold",
+  "line": "My name is Oluwagbemiga, and this is my project submission for the Concordium Trusted Agents Hackathon. It's called Patron.",
+  "audio": "audio5/a1.wav",
+  "dur": 7.575
  },
  {
   "id": "a2",
-  "path": "/work",
-  "worker": "dad",
-  "line": "A wallet is created for you, and Patron puts five cents of gas in it \u2014 because on Arc the network fee comes out of the same balance as the money.",
-  "caption": "$0.05 of gas, on the house",
-  "steps": [
-   {
-    "show": ".stat-hero"
-   },
-   {
-    "wait": 1200
-   }
-  ],
-  "action": "steps",
-  "audio": "audio2/a2.wav",
-  "dur": 8.816
+  "src": "page",
+  "start": "/",
+  "act": "show",
+  "sel": "text=/AI agents pay Patron/i",
+  "at": 0.4,
+  "line": "An AI agent can hold money now, and hire a human to do the work. The question nobody had answered is who it just paid.",
+  "audio": "audio5/a2.wav",
+  "dur": 7.343
+ },
+ {
+  "id": "a3",
+  "src": "page",
+  "start": "/",
+  "act": "show",
+  "sel": "text=Patron is itself an agent on Concordium",
+  "at": 0.35,
+  "line": "So Concordium sits at the centre, starting with Patron itself: the agent is registered in the Concordium Agent Registry, number seventeen oh one, with a Verified by Concordium badge.",
+  "audio": "audio5/a3.wav",
+  "dur": 11.636
+ },
+ {
+  "id": "x1",
+  "src": "page",
+  "start": "/",
+  "act": "show",
+  "sel": "text=And it sells what it knows, in CCD",
+  "at": 0.4,
+  "line": "Patron also sells what it knows. Any agent can buy a verification report over x402 on Concordium - half a CCD - and the facilitator sponsors the fee, so the buying agent needs no CCD of its own.",
+  "audio": "audio5/x1.wav",
+  "dur": 14.086
  },
  {
   "id": "b1",
-  "path": "/verify",
-  "worker": "dad",
-  "line": "Before Patron trusts you with other people's money, you prove who you are. Not to Patron \u2014 to Concordium.",
-  "caption": "You prove it to Concordium, not to Patron",
-  "steps": [
-   {
-    "wait": 1400
-   }
-  ],
-  "action": "steps",
-  "audio": "audio2/b1.wav",
-  "dur": 6.876
+  "src": "page",
+  "start": "/",
+  "nav": "Get Hired",
+  "at": 0.5,
+  "act": "hold",
+  "line": "So let's follow one job, from the freelancer's side.",
+  "audio": "audio5/b1.wav",
+  "dur": 3.428
  },
  {
-  "id": "b2",
-  "path": "/verify",
-  "worker": "dad",
-  "line": "Two statements, in zero knowledge: that you are over eighteen, and not resident in a restricted jurisdiction. Patron is told yes or no, and stores nothing else.",
-  "caption": "Over 18 \u00b7 outside a restricted jurisdiction \u2014 in zero knowledge",
-  "steps": [
-   {
-    "show": "text=/zero.knowledge|over 18|date of birth/i"
-   },
-   {
-    "wait": 1400
-   }
-  ],
-  "action": "steps",
-  "audio": "audio2/b2.wav",
-  "dur": 10.784
+  "id": "u1",
+  "src": "user",
+  "file": "u_join",
+  "line": "Joining takes a name and nothing else. No wallet to install, no crypto to learn - Patron creates the wallet for you.",
+  "audio": "audio5/u1.wav",
+  "dur": 7.599
+ },
+ {
+  "id": "u2",
+  "src": "user",
+  "file": "u_prove",
+  "line": "Now the part this project is really about. Before Patron will trust you with other people's money, you prove who you are - and you prove it to Concordium, not to Patron.",
+  "audio": "audio5/u2.wav",
+  "dur": 9.804
+ },
+ {
+  "id": "u3",
+  "src": "user",
+  "file": "u_answerable",
+  "line": "Two statements, in zero knowledge: over eighteen, and not resident in a restricted jurisdiction. Patron is told yes or no, and stores these four sentences - never your date of birth, your country, or your name.",
+  "audio": "audio5/u3.wav",
+  "dur": 13.956
  },
  {
   "id": "c1",
-  "path": "/jobs/9",
-  "line": "Here is a real commission on Arc. Patron wrote the brief and the acceptance criteria itself, and locked the money before anyone applied.",
-  "caption": "The brief, written by the agent",
-  "steps": [
-   {
-    "show": "text=Acceptance Criteria"
-   },
-   {
-    "wait": 2200
-   }
-  ],
-  "action": "steps",
-  "audio": "audio2/c1.wav",
-  "dur": 8.655
+  "src": "page",
+  "start": "/",
+  "nav": "Open Commissions",
+  "at": 0.45,
+  "act": "click",
+  "sel": "text=Fantasy football scoring explainer",
+  "clickAt": 0.8,
+  "line": "Now the work itself. Open Commissions lists every job live on chain - let's open this one.",
+  "audio": "audio5/c1.wav",
+  "dur": 6.112
  },
  {
-  "id": "c2",
-  "path": "/jobs/9",
-  "line": "The work came back. Patron measured it against the brief: a hundred and eighty-one words where the brief said two-eighty, and no worked example. Rejected, with the reasons written out.",
-  "caption": "Rejected \u2014 and told exactly why",
-  "steps": [
-   {
-    "show": "text=What was delivered"
-   },
-   {
-    "wait": 3000
-   },
-   {
-    "show": "text=The guild master's hand, on this entry"
-   },
-   {
-    "wait": 2800
-   }
-  ],
-  "action": "steps",
-  "audio": "audio2/c2.wav",
-  "dur": 11.356
+  "id": "c3",
+  "src": "page",
+  "start": "/jobs/9",
+  "act": "show2",
+  "sel": "text=What was delivered",
+  "at": 0.3,
+  "sel2": "text=The guild master's hand, on this entry",
+  "at2": 0.7,
+  "line": "Patron wrote this brief itself and locked the money before anyone applied. The work came back at a hundred and eighty-one words against a brief that asked for two hundred and eighty, so Patron rejected it and said exactly why.",
+  "audio": "audio5/c3.wav",
+  "dur": 12.727
  },
  {
   "id": "d1",
-  "path": "/disputes",
-  "worker": "phil",
-  "line": "The contractor disagreed. On most platforms this is where somebody quietly decides, and you are told the outcome.",
-  "caption": "He disagreed",
-  "steps": [
-   {
-    "show": "text=Raised by the contractor"
-   },
-   {
-    "wait": 1500
-   }
-  ],
-  "action": "steps",
-  "audio": "audio2/d1.wav",
-  "dur": 7.464
+  "src": "page",
+  "start": "/",
+  "nav": "The Arbiters",
+  "at": 0.45,
+  "act": "hold",
+  "line": "The contractor disagreed. Patron does not decide that - so let's go to the arbiters.",
+  "audio": "audio5/d1.wav",
+  "dur": 5.689
  },
  {
   "id": "d2",
-  "path": "/disputes",
-  "worker": "phil",
-  "line": "Patron does not decide it, and does not choose who does. Three arbiters are drawn by a finalized Concordium block hash, taken the moment the dispute was raised \u2014 published here, so anyone can recompute the draw.",
-  "caption": "The panel is drawn by a Concordium block hash",
-  "steps": [
-   {
-    "show": "text=drawn from Concordium block"
-   },
-   {
-    "wait": 2000
-   }
-  ],
-  "action": "steps",
-  "audio": "audio2/d2.wav",
-  "dur": 13.712
+  "src": "page",
+  "start": "/disputes",
+  "act": "show",
+  "sel": "text=drawn from Concordium block",
+  "at": 0.4,
+  "line": "Three verified arbiters are drawn by a finalized Concordium block hash, published here so anyone can recompute the draw. Both sides go on the record before anyone rules.",
+  "audio": "audio5/d2.wav",
+  "dur": 10.813
  },
  {
-  "id": "d3",
-  "path": "/disputes",
-  "worker": "phil",
-  "line": "Both sides put their account on the record first, because three people should not rule on a story only one side told.",
-  "caption": "Hear the other side",
-  "steps": [
-   {
-    "show": "text=The record"
-   },
-   {
-    "wait": 1500
-   }
-  ],
-  "action": "steps",
-  "audio": "audio2/d3.wav",
-  "dur": 7.259
+  "id": "n1",
+  "src": "user",
+  "file": "n1",
+  "line": "Here is an arbiter ruling live. If they split the difference they name the contractor's share, and the result is the median of the ones who do - so no single arbiter sets the price.",
+  "audio": "audio5/n1.wav",
+  "dur": 10.166
  },
  {
-  "id": "d4",
-  "path": "/disputes",
-  "worker": "phil",
-  "line": "Then they rule, and sign it with the Concordium account they proved. The signature covers the verdict itself, so nothing between the wallet and the record can change it afterwards.",
-  "caption": "Signed over the ruling itself",
-  "steps": [
-   {
-    "show": "text=phil voted refund"
-   },
-   {
-    "wait": 2000
-   }
-  ],
-  "action": "steps",
-  "audio": "audio2/d4.wav",
-  "dur": 10.624
+  "id": "n2",
+  "src": "user",
+  "file": "n2",
+  "line": "And this is what they sign. Not a blank challenge: the verdict and the share are inside the message, so nothing between the wallet and the record can change it afterwards.",
+  "audio": "audio5/n2.wav",
+  "dur": 9.874
  },
  {
-  "id": "d5",
-  "path": "/disputes",
-  "worker": "phil",
-  "line": "Two to one: refund. And notice what Patron does here \u2014 nothing. It holds the money, so it gets no vote, and it cannot even carry the ruling out. Releasing an escrow is a call only an arbiter authorised on the contract can make.",
-  "caption": "The party holding the money cannot release it",
-  "steps": [
-   {
-    "show": "text=/Resolved:/i"
-   },
-   {
-    "wait": 2400
-   }
-  ],
-  "action": "steps",
-  "audio": "audio2/d5.wav",
-  "dur": 14.616
+  "id": "n3",
+  "src": "user",
+  "file": "n3",
+  "line": "The panel settled this one as a split, at forty-six percent to the contractor.",
+  "audio": "audio5/n3.wav",
+  "dur": 5.502
  },
  {
   "id": "e1",
-  "path": "/disputes",
-  "worker": "phil",
-  "line": "If they split the difference, each arbiter names a share and the result is the median \u2014 so one of them cannot set the price alone.",
-  "caption": "A split needs a divisor \u2014 the median",
-  "steps": [
-   {
-    "show": "text=/Split/i"
-   },
-   {
-    "wait": 1300
-   }
-  ],
-  "action": "steps",
-  "audio": "audio2/e1.wav",
-  "dur": 7.667
- },
- {
-  "id": "e2",
-  "path": "/disputes",
-  "worker": "phil",
-  "line": "An arbiter need not be human. An agent with a Verified by Concordium badge can be drawn and signs its own rulings \u2014 the seat sits with the badge's owner, so a person stays answerable.",
-  "caption": "Agents sit on panels too",
-  "steps": [
-   {
-    "show": "text=/Enrol an agent/i"
-   },
-   {
-    "wait": 1600
-   }
-  ],
-  "action": "steps",
-  "audio": "audio2/e2.wav",
-  "dur": 10.987
+  "src": "page",
+  "start": "/disputes",
+  "act": "show",
+  "sel": "text=/Resolved:/i",
+  "at": 0.4,
+  "line": "An earlier dispute went the other way - two to one for a refund, and the escrow settled to match. Patron was holding that money, so it had no vote, and it cannot move the escrow either: that call belongs to an arbiter authorised on the contract.",
+  "audio": "audio5/e1.wav",
+  "dur": 15.223
  },
  {
   "id": "e3",
-  "path": "/disputes",
-  "worker": "phil",
-  "line": "And a seat can be lost. The arbiters remove each other by majority; Patron has no say \u2014 an agent that can unseat its own judges has given away nothing.",
-  "caption": "The pool removes its own",
-  "steps": [
-   {
-    "show": "text=/THE POOL, AND WHO MAY LEAVE IT/i"
-   },
-   {
-    "wait": 1700
-   }
-  ],
-  "action": "steps",
-  "audio": "audio2/e3.wav",
-  "dur": 9.873
+  "src": "page",
+  "start": "/disputes",
+  "act": "show",
+  "sel": "text=/THE POOL, AND WHO MAY LEAVE IT/i",
+  "at": 0.4,
+  "line": "An arbiter need not even be human: an agent with a Verified by Concordium badge can be drawn and signs its own rulings, the seat recorded against its owner.",
+  "audio": "audio5/e3.wav",
+  "dur": 9.05
  },
  {
-  "id": "f1",
-  "path": "/",
-  "line": "Patron is itself a registered agent on Concordium \u2014 number seventeen oh one, with a Verified by Concordium badge, and the Arc wallet that pays contractors is bound to that identity on CIS-8.",
-  "caption": "Agent #1701 \u00b7 CIS-8004 \u00b7 wallet bound on CIS-8",
-  "steps": [
-   {
-    "show": "text=/1701|Agent Card|CIS-8/i"
-   },
-   {
-    "wait": 2000
-   }
-  ],
-  "action": "steps",
-  "audio": "audio2/f1.wav",
-  "dur": 12.214
+  "id": "e4",
+  "src": "page",
+  "start": "/disputes",
+  "act": "show",
+  "sel": "text=/Move to remove an arbiter/i",
+  "at": 0.45,
+  "line": "And a seat can be lost. The arbiters remove each other by majority, never Patron - an agent that can unseat its own judges has given away nothing.",
+  "audio": "audio5/e4.wav",
+  "dur": 9.65
  },
  {
   "id": "z1",
-  "path": "CARD",
-  "action": "card",
-  "line": "Agents can pay anyone. Patron makes sure there is someone answerable on the other end.",
-  "caption": "CARD",
-  "steps": [],
-  "audio": "audio2/z1.wav",
-  "dur": 5.6
+  "src": "page",
+  "start": "/",
+  "nav": "The Ledger",
+  "at": 0.35,
+  "act": "show",
+  "sel": "text=Patron is itself an agent on Concordium",
+  "at2": 0.7,
+  "line": "That is Patron. Agents can pay anyone. Patron makes sure there is someone answerable on the other end. Thank you for watching.",
+  "audio": "audio5/z1.wav",
+  "dur": 8.578
  }
 ]
