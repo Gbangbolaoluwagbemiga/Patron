@@ -70,14 +70,10 @@ async function pulse(page) {
 }
 
 /** Scroll the way a reader does: continuously, over about a second. */
-async function scrollTo(page, selector, ms = 1100) {
-  const box = await page.evaluate((sel) => {
-    const el = document.querySelector(sel.startsWith("text=") ? "body" : sel);
-    return null;
-  }, selector).catch(() => null);
+async function scrollTo(page, selector, ms = 1100, offset = 150) {
   const el = page.locator(selector).first();
   try {
-    const target = await el.evaluate((n) => n.getBoundingClientRect().top + window.scrollY - 150);
+    const target = await el.evaluate((n, o) => n.getBoundingClientRect().top + window.scrollY - o, offset);
     const from = await page.evaluate(() => window.scrollY);
     const steps = Math.max(18, Math.round(ms / 28));
     for (let i = 1; i <= steps; i++) {
@@ -97,7 +93,7 @@ async function clickThrough(page, selector) {
     if (b) { await moveTo(page, b.x + b.width / 2, b.y + b.height / 2, 620); await pulse(page); }
     await el.click({ timeout: 4000 });
     await page.waitForLoadState("domcontentloaded").catch(() => {});
-    await sleep(1400);
+    await sleep(900);
     await page.evaluate(CURSOR).catch(() => {});
   } catch {}
 }
@@ -142,14 +138,20 @@ for (const shot of real) {
   let off = 0;
   for (const m of shot.members) {
     const D = m.dur;
+    /* Look at what the line is still talking about BEFORE walking away from it:
+       a scene that ends somewhere else should not arrive there on its first word. */
+    if (m.scrollSel) { await waitUntil(off + D * (m.scrollAt ?? 0.12)); await scrollTo(page, m.scrollSel, 1100, m.scrollOffset ?? 150); }
     if (m.nav) { await waitUntil(off + D * (m.navAt ?? m.at ?? 0.3)); await clickThrough(page, `text=${m.nav}`); }
     if (m.pre) { await waitUntil(off + D * (m.preAt ?? 0.2)); await clickThrough(page, m.pre); }
     if (m.act === "click") { await waitUntil(off + D * (m.clickAt ?? 0.55)); await clickThrough(page, m.sel); }
-    else if (m.act === "show") { await waitUntil(off + D * (m.at2 ?? m.at ?? 0.35)); await scrollTo(page, m.sel); }
+    else if (m.act === "show") { await waitUntil(off + D * (m.at2 ?? m.at ?? 0.35)); await scrollTo(page, m.sel, 1100, m.scrollOffset ?? 150); }
     else if (m.act === "show2") {
       await waitUntil(off + D * (m.at ?? 0.25)); await scrollTo(page, m.sel);
       await waitUntil(off + D * (m.at2 ?? 0.65)); await scrollTo(page, m.sel2);
     }
+    /* Expanding the board makes the page taller, which is the only way there is
+       room to sit it under its own heading instead of against dead space. */
+    if (m.scroll2Sel) { await waitUntil(off + D * (m.scroll2At ?? 0.55)); await scrollTo(page, m.scroll2Sel, 1100, m.scroll2Offset ?? 150); }
     off += D;
   }
   await drift(page, ms - (Date.now() - t0));
