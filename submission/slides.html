@@ -19,6 +19,8 @@ h3{font-family:Georgia,serif;font-size:32px;line-height:1.16;margin-bottom:20px}
 .lede{font-size:26px;line-height:1.5;margin-bottom:20px}
 .body{font-size:17.5px;line-height:1.6;color:#a09daa;margin-bottom:13px}
 .slide:not(.split) .body{font-size:20px;max-width:92ch}
+.slide:not(.split) .kicker{margin-top:34px}  /* a text-only slide reads as one block; margin-top:auto
+                                                 stranded the closing line against the page footer */
 .kicker{margin-top:auto;padding-top:18px;border-top:1px solid rgba(255,255,255,.10);font-size:19px;line-height:1.55;color:#a09daa}
 .kicker.inline{margin-top:14px;font-size:17px}
 .gold{color:#f2c15c} .ok{color:#4ec38a} strong{color:#f5f3ef;font-weight:650} em{font-style:italic}
@@ -31,10 +33,20 @@ td{padding:12px 0;border-bottom:1px solid rgba(255,255,255,.10);font-size:19px;v
 td:first-child{color:#6f6b78;width:28%;font-size:14px;letter-spacing:.07em;text-transform:uppercase;padding-top:15px}
 code{overflow-wrap:anywhere;font-family:Menlo,Courier,monospace;font-size:16px;color:#f2c15c}
 /* Screenshots carry the slide: framed, never stretched, cropped from the top
-   so the heading of the panel is always the part you see. */
-figure.shot{flex:0 1 52%;max-width:52%;min-width:0;max-height:560px;overflow:hidden;border:1px solid rgba(255,255,255,.10);border-radius:14px;
-  background:#070a0f;box-shadow:0 26px 70px rgba(0,0,0,.55);display:flex;flex-direction:column}
+   so the heading of the panel is always the part you see.
+   No box-shadow here, ever: Quartz (Preview, Keynote, macOS Quick Look) fills a
+   blurred shadow's whole bounding box with opaque black, so a 70px blur became a
+   slab covering the text to its left. Poppler renders the same PDF as a soft
+   glow, which is why it looked fine everywhere except where it is read. The
+   frame is a flat border instead, which every renderer draws the same way. */
+figure.shot{flex:0 1 52%;max-width:52%;min-width:0;max-height:560px;overflow:hidden;border:1px solid rgba(255,255,255,.16);border-radius:14px;
+  background:#070a0f;display:flex;flex-direction:column}
 figure.shot img{width:100%;display:block;object-fit:cover;object-position:top center;max-height:506px}
+/* A panel that is taller than it is wide needs a narrower frame, or the frame's
+   own aspect ratio crops it -- which is what sliced the review card in half. */
+figure.shot.slim{flex:0 1 46%;max-width:46%;max-height:596px}
+figure.shot.slim img{max-height:552px}
+.slide.split:has(figure.slim) .col{flex:0 0 46%;max-width:46%}
 figure.shot.tall img{object-position:center}
 figcaption{padding:11px 16px;font-size:13.5px;color:#6f6b78;border-top:1px solid rgba(255,255,255,.10);background:#0b0e14}
 .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;margin:6px 0 20px}
@@ -104,7 +116,7 @@ figcaption{padding:11px 16px;font-size:13.5px;color:#6f6b78;border-top:1px solid
      revision and publishes the reasoning, criterion by criterion.</p>
      <p class="kicker inline">Three rounds. After that it stops being Patron's call.</p>
    </div>
-   <figure class="shot "><img src="shots/review.png"><figcaption>Patron's own review, on the public record</figcaption></figure></section>
+   <figure class="shot slim"><img src="shots/review.png"><figcaption>Patron's own review, on the public record</figcaption></figure></section>
 <section class="slide split" data-n="9 / 13"><div class="col">
      <h3>Agents can judge.<br>Judges can be removed.</h3>
      <p class="body">An arbiter need not be human: an agent with a Verified by Concordium badge can be enrolled and
