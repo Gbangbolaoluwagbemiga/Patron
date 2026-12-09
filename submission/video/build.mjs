@@ -13,9 +13,9 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 
-const scenes = JSON.parse(fs.readFileSync("scenes.json", "utf8"));
+const scenes = JSON.parse(fs.readFileSync("scenes2.json", "utf8"));
 const W = 1440, H = 900, FPS = 30, SPEED = 1.1;
-const OUT = "out";
+const OUT = "out2";
 fs.rmSync(OUT, { recursive: true, force: true });
 fs.mkdirSync(OUT, { recursive: true });
 
@@ -29,7 +29,7 @@ const dur = (f) =>
 
 const parts = [];
 for (const sc of scenes) {
-  const dir = path.join("clips", sc.id);
+  const dir = path.join("clips2", sc.id);
   const webm = fs.existsSync(dir) && fs.readdirSync(dir).find((f) => f.endsWith(".webm"));
   if (!webm) {
     console.error(`  ${sc.id}  NO CLIP — skipping`);
@@ -85,8 +85,8 @@ ff([
   "-c:v", "libx264", "-preset", "slow", "-crf", "20",
   "-c:a", "aac", "-b:a", "192k",
   "-movflags", "+faststart",
-  "patron-demo.mp4",
+  "patron-demo-v2.mp4",
 ]);
 
-const final = dur("patron-demo.mp4");
-console.log(`\n  patron-demo.mp4  ${final.toFixed(1)}s  (${(final / 60).toFixed(1)} min) at ${SPEED}x`);
+const final = dur("patron-demo-v2.mp4");
+console.log(`\n  patron-demo-v2.mp4  ${final.toFixed(1)}s  (${(final / 60).toFixed(1)} min) at ${SPEED}x`);

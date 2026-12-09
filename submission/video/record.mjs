@@ -1,129 +1,141 @@
 /**
- * record — one video clip per narration line, against the real deployed app.
+ * record2 — a demo of someone USING the app, not a slideshow about it.
  *
- * Captions are drawn BY THE BROWSER, not by ffmpeg.
+ * The first cut was 26 narrated scenes over slow page-percentage scrolls.
+ * Nothing clicked, nothing changed, and the camera aimed at "55% down the
+ * page" rather than at anything in particular — so a caption could describe
+ * something that was not on screen, and watching it felt like being read an
+ * essay. The honest summary was: I almost slept.
  *
- * The plan was ffmpeg's drawtext, but this build has no libfreetype, so the
- * filter does not exist. Injecting a caption element into the page turns out
- * to be the better answer regardless: real CSS, the site's own typeface, and
- * a fade that is a CSS animation rather than an alpha expression. It also
- * means the caption is inside the recording, so nothing can desynchronise it.
- *
- * Each scene gets its own browser context, so Playwright writes a separate
- * webm per line and the edit never has to stretch a clip to fit a sentence.
+ * Three changes:
+ *   - a visible cursor that moves, clicks and types, so the page is being
+ *     USED rather than displayed;
+ *   - framing anchored to an ELEMENT, not a scroll ratio, so the shot is of
+ *     the thing the sentence is about and cannot drift off it;
+ *   - a slow drift through whatever time is left, so no shot is ever frozen.
  */
 import { chromium } from "playwright";
 import fs from "node:fs";
 import path from "node:path";
 
 const SITE = "https://patron-guild.vercel.app";
-const OUT = "clips";
+const OUT = "clips2";
 const W = 1440;
 const H = 900;
 
-const scenes = JSON.parse(fs.readFileSync("scenes.json", "utf8"));
+const scenes = JSON.parse(fs.readFileSync("scenes2.json", "utf8"));
+const only = process.argv.slice(2);
 fs.mkdirSync(OUT, { recursive: true });
-
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-/** Smooth scroll over `ms`, easing out so it settles rather than stopping dead. */
-async function glide(page, ms, toRatio = 0.55) {
-  const steps = Math.max(12, Math.round(ms / 50));
-  /*
-   * Every evaluate is allowed to fail. /disputes streams over SSE and
-   * re-renders under the scroll; one of those tore down the execution context
-   * mid-glide and killed the whole run. A dropped frame of scrolling is
-   * invisible; losing the clip is not.
-   */
-  /*
-   * Re-measure as it travels, do not trust the height taken at the start.
-   *
-   * /disputes grows under the scroll: cards expand once the page learns
-   * which disputes are yours, and the SSE feed adds rows. A target computed
-   * from the opening height left a ratio of 1.0 stopping two thirds of the
-   * way down — so a caption reading "the pool can remove its own" played
-   * over the dispute record, describing something that was not on screen.
-   *
-   * The ratio is of the page as it IS at each step, which is the thing the
-   * shot is actually aiming at.
-   */
+/** A cursor the viewer can follow. Without one, a click is an unexplained jump. */
+const CURSOR = `
+  (() => {
+    if (document.getElementById("__cur")) return;
+    const c = document.createElement("div");
+    c.id = "__cur";
+    Object.assign(c.style, {
+      position: "fixed", left: "0px", top: "0px", width: "22px", height: "22px",
+      borderRadius: "50%", background: "rgba(242,193,92,.28)",
+      border: "2px solid rgba(242,193,92,.95)", boxShadow: "0 0 18px rgba(242,193,92,.55)",
+      zIndex: "2147483647", pointerEvents: "none",
+      transform: "translate(-50%,-50%) scale(1)",
+      transition: "transform .12s ease",
+    });
+    document.body.appendChild(c);
+    window.__cur = { x: 720, y: 500 };
+  })();
+`;
+
+async function placeCursor(page, x, y) {
+  await page.evaluate(
+    ({ x, y }) => {
+      const c = document.getElementById("__cur");
+      if (!c) return;
+      c.style.left = x + "px";
+      c.style.top = y + "px";
+      window.__cur = { x, y };
+    },
+    { x, y },
+  ).catch(() => {});
+}
+
+/** Move like a hand: ease out, never teleport. */
+async function moveTo(page, x, y, ms = 520) {
+  const from = await page.evaluate(() => window.__cur ?? { x: 720, y: 500 }).catch(() => ({ x: 720, y: 500 }));
+  const steps = Math.max(10, Math.round(ms / 28));
   for (let i = 1; i <= steps; i++) {
     const t = i / steps;
-    const eased = 1 - Math.pow(1 - t, 3);
-    await page
-      .evaluate(
-        ({ ratio, frac }) => {
-          const total = Math.max(0, document.body.scrollHeight - window.innerHeight);
-          window.scrollTo(0, total * ratio * frac);
-        },
-        { ratio: toRatio, frac: eased },
-      )
-      .catch(() => {});
+    const e = 1 - Math.pow(1 - t, 3);
+    await placeCursor(page, from.x + (x - from.x) * e, from.y + (y - from.y) * e);
     await sleep(ms / steps);
   }
-  /* Land exactly, in case the last step measured mid-reflow. */
-  await page
-    .evaluate((ratio) => {
-      const total = Math.max(0, document.body.scrollHeight - window.innerHeight);
-      window.scrollTo(0, total * ratio);
-    }, toRatio)
-    .catch(() => {});
 }
 
-/** The caption bar, fixed to the foot of the frame and fading at both ends. */
-async function caption(page, text, seconds) {
-  await page
-    .evaluate(
-      ({ text, seconds }) => {
-        document.getElementById("__cap")?.remove();
-        const el = document.createElement("div");
-        el.id = "__cap";
-        el.textContent = text;
-        Object.assign(el.style, {
-          position: "fixed",
-          left: "0",
-          right: "0",
-          bottom: "0",
-          zIndex: "2147483647",
-          padding: "26px 48px 30px",
-          background: "linear-gradient(to top, rgba(6,9,15,.94) 55%, rgba(6,9,15,0))",
-          color: "#F4EEDF",
-          font: '500 31px/1.35 ui-sans-serif,-apple-system,"Segoe UI",Helvetica,sans-serif',
-          letterSpacing: "-0.01em",
-          textAlign: "center",
-          pointerEvents: "none",
-          opacity: "0",
-          transition: "opacity .35s ease",
-        });
-        document.body.appendChild(el);
-        requestAnimationFrame(() => (el.style.opacity = "1"));
-        /* Fade out just before the clip ends so cuts do not chop a word. */
-        setTimeout(() => (el.style.opacity = "0"), Math.max(400, seconds * 1000 - 500));
-      },
-      { text, seconds },
-    )
-    .catch(() => {});
+async function pulse(page) {
+  await page.evaluate(() => {
+    const c = document.getElementById("__cur");
+    if (!c) return;
+    c.style.transform = "translate(-50%,-50%) scale(.6)";
+    setTimeout(() => (c.style.transform = "translate(-50%,-50%) scale(1)"), 130);
+  }).catch(() => {});
 }
 
-const CARD_HTML = `<!doctype html><html><head><meta charset="utf-8"><style>
-  html,body{margin:0;height:100%;background:#0C1320;color:#F4EEDF;
-    font-family:ui-sans-serif,-apple-system,"Segoe UI",Helvetica,sans-serif;}
-  .wrap{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:26px;text-align:center;padding:0 10%}
-  h1{font-family:Georgia,"Times New Roman",serif;font-size:56px;line-height:1.18;margin:0;font-weight:700;
-     opacity:0;animation:in .7s .2s forwards}
-  p.sub{font-size:28px;color:#BFB49A;margin:0;max-width:30ch;line-height:1.45;opacity:0;animation:in .7s 1.0s forwards}
-  p.url{font-size:24px;color:#E3B23C;margin:14px 0 0;opacity:0;animation:in .7s 2.0s forwards}
-  p.ty{font-size:22px;color:#8A8172;margin:0;opacity:0;animation:in .7s 3.0s forwards}
-  @keyframes in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
-</style></head><body><div class="wrap">
-  <h1>Agents can pay anyone.<br>Patron makes sure someone<br>is answerable on the other end.</h1>
-  <p class="sub">Patron — the human-labor endpoint of the agent economy</p>
-  <p class="url">patron-guild.vercel.app</p>
-  <p class="ty">Thank you for watching.</p>
-</div></body></html>`;
+/**
+ * Put an element in frame and keep it there.
+ *
+ * The old recorder scrolled to a percentage of the page, so a page that grew
+ * while it travelled left the camera somewhere else entirely. Scrolling to
+ * the element itself cannot miss, and `center` keeps it off the caption bar
+ * at the foot of the frame.
+ */
+async function show(page, selector) {
+  const el = page.locator(selector).first();
+  try {
+    await el.scrollIntoViewIfNeeded({ timeout: 4000 });
+    await page.evaluate(() => window.scrollBy(0, -90));
+    const box = await el.boundingBox();
+    if (box) await moveTo(page, box.x + Math.min(box.width - 24, 160), box.y + Math.min(box.height / 2, 40), 420);
+  } catch {
+    /* A selector that no longer matches must not cost the clip — the scene
+       still has its narration and whatever is on screen. */
+  }
+}
+
+async function typeInto(page, selector, text) {
+  const el = page.locator(selector).first();
+  try {
+    const box = await el.boundingBox();
+    if (box) {
+      await moveTo(page, box.x + 40, box.y + box.height / 2, 520);
+      await pulse(page);
+    }
+    await el.click({ timeout: 3000 });
+    for (const ch of text) {
+      await el.type(ch, { delay: 0 });
+      await sleep(55 + Math.random() * 45); // a hand, not a paste
+    }
+  } catch {}
+}
+
+/** Never freeze: drift slowly through whatever time the narration has left. */
+async function drift(page, ms) {
+  const steps = Math.max(8, Math.round(ms / 60));
+  for (let i = 0; i < steps; i++) {
+    /* Gentle. At 1.1px a step this travelled ~200px over a long scene and
+       carried the shot off the thing the caption was naming. */
+    await page.evaluate(() => window.scrollBy(0, 0.4)).catch(() => {});
+    await sleep(ms / steps);
+  }
+}
+
+const CARD_HTML = fs.existsSync("card.html") ? fs.readFileSync("card.html", "utf8") : null;
 
 const browser = await chromium.launch();
-const only = process.argv.slice(2);
+const WORKERS = {
+  dad: "a3efe64b-f2cd-45e1-b462-8ae9d27e368e",
+  phil: "9d1ea72f-077a-4283-87eb-aedf6e8c7f3d",
+};
 
 for (const sc of scenes) {
   if (only.length && !only.includes(sc.id)) continue;
@@ -138,68 +150,84 @@ for (const sc of scenes) {
     recordVideo: { dir, size: { width: W, height: H } },
     colorScheme: "dark",
   });
-  /*
-   * Some scenes have to be shot signed in.
-   *
-   * A fresh browser context has empty localStorage, so /verify renders "join
-   * before you prove" — the one screen that does NOT show what the narration
-   * is describing. Seeding the worker id makes the capture show a real
-   * verified contractor's own page, with their real Concordium account on it.
-   */
-  /* phil sits on both panels, so the dispute cards render EXPANDED for
-     him. Anonymous, a resolved dispute folds itself — correct for a
-     reader, wrong for a scene narrating the rulings inside it. */
-  const WORKERS = {
-    dad: "a3efe64b-f2cd-45e1-b462-8ae9d27e368e",
-    phil: "9d1ea72f-077a-4283-87eb-aedf6e8c7f3d",
-  };
   if (sc.worker && WORKERS[sc.worker]) {
     await ctx.addInitScript((id) => {
-      try {
-        window.localStorage.setItem("patron.worker.id", id);
-      } catch {}
+      try { window.localStorage.setItem("patron.worker.id", id); } catch {}
     }, WORKERS[sc.worker]);
   }
-
   const page = await ctx.newPage();
+  const started = Date.now();
 
-  if (sc.action === "card") {
+  if (sc.action === "card" && CARD_HTML) {
     await page.setContent(CARD_HTML, { waitUntil: "load" });
     await sleep(ms);
+  } else if (sc.action === "card") {
+    await page.setContent(
+      `<html><body style="margin:0;background:#0b0e14;color:#f5f3ef;display:grid;place-items:center;height:100vh;
+       font-family:Georgia,serif;text-align:center">
+       <div><div style="font-size:40px;line-height:1.25;max-width:900px">Agents can pay anyone.<br>
+       Patron makes sure someone is <em style="color:#f2c15c">answerable</em> on the other end.</div>
+       <div style="margin-top:26px;font-size:17px;color:#a09daa;font-family:system-ui">patron-guild.vercel.app</div>
+       </div></body></html>`,
+      { waitUntil: "load" },
+    );
+    await sleep(ms);
   } else {
-    /*
-     * domcontentloaded, NOT networkidle.
-     *
-     * Patron's pages hold an SSE connection open for live updates, so the
-     * network is never idle and networkidle sat out its full 60-second
-     * timeout on every single dispute scene — six minutes of waiting to
-     * record six clips. A fixed settle below is both faster and more
-     * honest about what it is waiting for.
-     */
     await page.goto(SITE + sc.path, { waitUntil: "domcontentloaded", timeout: 30_000 }).catch(() => {});
-    /* Give the first data from the daemon time to paint before the clip
-       starts counting; a shot of a skeleton loader is a wasted scene. */
     await page.waitForLoadState("load").catch(() => {});
-    /* Let the SSE feed paint and animations settle before the clip counts —
-       a first frame mid-fade reads as a rendering bug. */
-    await sleep(1100);
+    await sleep(1300); // let the SSE feed paint before the clip starts counting
+    await page.evaluate(CURSOR).catch(() => {});
+    await placeCursor(page, 760, 520);
     await caption(page, sc.caption, sc.dur);
-    if (sc.action === "scroll") {
-      /* How far down to travel, per scene. A caption saying "the pool can
-         remove its own" over a shot of the dispute record is a caption
-         describing something not on screen — the board it means lives at
-         the bottom of the page, past a 50% glide. */
-      await glide(page, ms - 400, typeof sc.ratio === "number" ? sc.ratio : 0.5);
-      await sleep(400);
-    } else {
-      await sleep(ms);
+
+    for (const step of sc.steps ?? []) {
+      if (step.show) await show(page, step.show);
+      else if (step.type) await typeInto(page, step.type[0], step.type[1]);
+      else if (step.click) {
+        const el = page.locator(step.click).first();
+        const box = await el.boundingBox().catch(() => null);
+        if (box) { await moveTo(page, box.x + box.width / 2, box.y + box.height / 2); await pulse(page); }
+        await el.click({ timeout: 3000 }).catch(() => {});
+      } else if (step.wait) await sleep(step.wait);
     }
+
+    const left = ms - (Date.now() - started - 1300);
+    if (left > 300) await drift(page, left);
   }
 
-  await ctx.close(); // flushes the webm
+  await ctx.close();
   const file = fs.readdirSync(dir).find((f) => f.endsWith(".webm"));
-  console.log(`  ${sc.id}  ${sc.dur.toFixed(2)}s  ${String(sc.path).padEnd(11)} ${file ?? "NO VIDEO"}`);
+  console.log(`  ${sc.id.padEnd(3)} ${sc.dur.toFixed(2)}s  ${String(sc.path).padEnd(10)} ${file ? "ok" : "NO VIDEO"}`);
 }
 
 await browser.close();
 console.log("\n  clips written to", OUT);
+
+/** The caption bar, fixed to the foot of the frame, fading at both ends. */
+async function caption(page, text, seconds) {
+  if (!text || text === "CARD") return;
+  await page.evaluate(
+    ({ text, seconds }) => {
+      document.getElementById("__cap")?.remove();
+      const el = document.createElement("div");
+      el.id = "__cap";
+      el.textContent = text;
+      Object.assign(el.style, {
+        position: "fixed", left: "0", right: "0", bottom: "0",
+        padding: "22px 40px 26px", textAlign: "center",
+        font: "600 27px/1.3 system-ui, -apple-system, sans-serif",
+        color: "#fff", textShadow: "0 2px 18px rgba(0,0,0,.95)",
+        background: "linear-gradient(to top, rgba(0,0,0,.82), rgba(0,0,0,0))",
+        zIndex: "2147483646", pointerEvents: "none",
+        animation: `__capin .45s ease-out, __capout .5s ease-in ${Math.max(0.6, seconds - 0.55)}s forwards`,
+      });
+      const st = document.createElement("style");
+      st.textContent =
+        "@keyframes __capin{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}" +
+        "@keyframes __capout{to{opacity:0}}";
+      document.head.appendChild(st);
+      document.body.appendChild(el);
+    },
+    { text, seconds },
+  ).catch(() => {});
+}

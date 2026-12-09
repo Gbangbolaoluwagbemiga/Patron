@@ -16,7 +16,7 @@ I built and deployed myself.
 | 🔒 **Escrow (Arc mainnet)** | [`0xbdeb…3372`](https://explorer.arc.io/address/0xbdeb44945979a01584fd7d796a71C707D2F83372) — SecureFlow, UUPS proxy |
 | 🌱 **Yield controller** | [`0x92a0…aa37`](https://explorer.arc.io/address/0x92a0C47e819b84069eb95776497421850103aa37) → Aave v4 |
 | ⚙️ **Daemon health** | [/healthz](https://patron-daemon-production-9e41.up.railway.app/healthz) |
-| 🌐 **Third-party view** | [secureflow.work/jobs](https://secureflow.work/jobs) — the same jobs, an interface I don't control |
+| 🌐 **Second interface** | [secureflow.work/jobs](https://secureflow.work/jobs) — the same jobs, read by an app Patron does not control |
 | 🪪 **Verified by Concordium** | agent **#1701**, badge `JyP9X1292fn3vnWcEyqnn` in CIS-8004 `<12802,0>` |
 | 🧾 **Agent Card** | [agent-card.json](https://raw.githubusercontent.com/Gbangbolaoluwagbemiga/Patron/main/web/public/agent-card.json) — ERC-8004 and A2A v1.0 at once, hash-anchored on chain |
 | ⚖️ **The arbiters** | [/disputes](https://patron-guild.vercel.app/disputes) — public record, block-hash-seeded panels |
@@ -276,10 +276,13 @@ Earning begins when someone is hired.
 
 ## What a judge can verify without trusting us
 
-- **The same jobs on an interface I don't control** —
+- **The same jobs on an interface Patron does not control** —
   [secureflow.work/jobs](https://secureflow.work/jobs). A separate application,
-  separate deployment, same contract. Patron's board reads the chain, so a job
-  posted there appears here and vice versa.
+  separate deployment, same contract — I wrote SecureFlow and that front end
+  too, but neither is Patron, and Patron has no privileged role on the
+  contract. Patron's board reads the chain, so a job posted there appears here
+  and vice versa. The point is that the jobs are on chain, not in Patron's
+  database.
 - **Every payment** on [explorer.arc.io](https://explorer.arc.io).
 - **Ratings** straight off the contract with `getAverageRating`.
 - **Every decision the agent has made**, verbatim, at
